@@ -67,6 +67,13 @@ export class ModbusServer {
         const val = (slave.holdingRegisters as number[])[addr] || 0;
         cb(null, val);
       },
+      getInputRegister: (addr: number, unitId: number, cb: any) => {
+        logger.debug('ModbusRTU', `Read Input Register: Unit ${unitId}, Addr ${addr}`);
+        const slave = slaveManager.getSlave(unitId);
+        if (!slave) return cb(new Error('Invalid Unit ID'));
+        const val = (slave.inputRegisters as number[])[addr] || 0;
+        cb(null, val);
+      },
       setRegister: (addr: number, value: number, unitId: number, cb: any) => {
         logger.info('ModbusRTU', `Write Register: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
@@ -81,6 +88,12 @@ export class ModbusServer {
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return cb(new Error('Invalid Unit ID'));
         cb(null, (slave.coils as number[])[addr] ? true : false);
+      },
+      getDiscreteInput: (addr: number, unitId: number, cb: any) => {
+        logger.debug('ModbusRTU', `Read Discrete Input: Unit ${unitId}, Addr ${addr}`);
+        const slave = slaveManager.getSlave(unitId);
+        if (!slave) return cb(new Error('Invalid Unit ID'));
+        cb(null, (slave.discreteInputs as number[])[addr] ? true : false);
       },
       setCoil: (addr: number, value: boolean, unitId: number, cb: any) => {
         logger.info('ModbusRTU', `Write Coil: Unit ${unitId}, Addr ${addr}, Value ${value}`);
@@ -128,6 +141,23 @@ export class ModbusServer {
       cb();
     });
 
+    this.modbusTcpServer.on('readInputRegisters', (request: any, response: any, cb: any) => {
+      logger.debug('ModbusTCP', `Read Input Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+      const slave = slaveManager.getSlave(request.unitId);
+      if (!slave) return cb(0x0B);
+      if (slaveManager.getErrorConfig().enabled) return cb(slaveManager.getErrorConfig().errorCode);
+      
+      const start = request.address;
+      const count = request.quantity;
+      const values = [];
+      const registers = slave.inputRegisters as number[];
+      for (let i = 0; i < count; i++) {
+        values.push(registers[start + i] || 0);
+      }
+      response.body.values = values;
+      cb();
+    });
+
     this.modbusTcpServer.on('writeSingleRegister', (request: any, response: any, cb: any) => {
       logger.info('ModbusTCP', `Write Single Register: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`);
       const slave = slaveManager.getSlave(request.unitId);
@@ -163,6 +193,21 @@ export class ModbusServer {
       const coils = slave.coils as number[];
       for (let i = 0; i < count; i++) {
         values.push(coils[start + i] ? true : false);
+      }
+      response.body.values = values;
+      cb();
+    });
+
+    this.modbusTcpServer.on('readDiscreteInputs', (request: any, response: any, cb: any) => {
+      logger.debug('ModbusTCP', `Read Discrete Inputs: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+      const slave = slaveManager.getSlave(request.unitId);
+      if (!slave) return cb(0x0B);
+      const start = request.address;
+      const count = request.quantity;
+      const values = [];
+      const inputs = slave.discreteInputs as number[];
+      for (let i = 0; i < count; i++) {
+        values.push(inputs[start + i] ? true : false);
       }
       response.body.values = values;
       cb();

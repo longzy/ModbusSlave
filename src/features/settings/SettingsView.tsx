@@ -1,21 +1,63 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'motion/react';
-import { ShieldAlert, Info, Cpu, Network } from 'lucide-react';
+import { ShieldAlert, Info, Cpu, Network, Download, Upload, FileJson } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
-import { GlobalConfig, ProtocolType, RTUConfig } from '../../types/modbus';
+import { GlobalConfig, ProtocolType, RTUConfig, FullConfig, SlaveData } from '../../types/modbus';
 
 interface SettingsViewProps {
   config: GlobalConfig;
+  slaves: SlaveData[];
   onUpdateConfig: (config: Partial<GlobalConfig>) => void;
+  onImportConfig: (config: FullConfig) => void;
 }
 
-export const SettingsView = ({ config, onUpdateConfig }: SettingsViewProps) => {
+export const SettingsView = ({ config, slaves, onUpdateConfig, onImportConfig }: SettingsViewProps) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handleProtocolChange = (protocol: ProtocolType) => {
     onUpdateConfig({ protocol });
   };
 
   const handleRtuChange = (rtuUpdate: Partial<RTUConfig>) => {
     onUpdateConfig({ rtu: { ...config.rtu, ...rtuUpdate } });
+  };
+
+  const handleExport = () => {
+    const fullConfig: FullConfig = {
+      global: config,
+      slaves: slaves,
+      version: '1.0.0'
+    };
+    const blob = new Blob([JSON.stringify(fullConfig, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `modbus-config-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const json = JSON.parse(event.target?.result as string);
+        onImportConfig(json);
+      } catch (err) {
+        alert('解析配置文件失败，请确保文件格式正确。');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = ''; // Reset for next time
   };
 
   return (
@@ -25,9 +67,32 @@ export const SettingsView = ({ config, onUpdateConfig }: SettingsViewProps) => {
       exit={{ opacity: 0, y: -10 }}
       className="space-y-8"
     >
-      <header>
-        <h2 className="text-3xl font-bold tracking-tight">系统设置</h2>
-        <p className="text-zinc-500 mt-1">Modbus 网关的全局配置。</p>
+      <header className="flex justify-between items-end">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">系统设置</h2>
+          <p className="text-zinc-500 mt-1">Modbus 网关的全局配置。</p>
+        </div>
+        <div className="flex gap-3">
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleFileChange} 
+            accept=".json" 
+            className="hidden" 
+          />
+          <button
+            onClick={handleImportClick}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-sm font-bold hover:bg-zinc-800 transition-all"
+          >
+            <Upload size={16} /> 导入配置
+          </button>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-black rounded-xl text-sm font-bold hover:bg-emerald-600 transition-all"
+          >
+            <Download size={16} /> 导出配置
+          </button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

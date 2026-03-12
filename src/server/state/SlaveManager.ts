@@ -1,4 +1,4 @@
-import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig } from '../../types/modbus';
+import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../types/modbus';
 
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
@@ -19,13 +19,35 @@ export class SlaveManager {
     this.createSlave(1, "默认从站");
   }
 
+  public getFullConfig(): FullConfig {
+    return {
+      global: this.config,
+      slaves: this.getAllSlaves(),
+      version: '1.0.0'
+    };
+  }
+
+  public setFullConfig(fullConfig: FullConfig) {
+    if (fullConfig.global) {
+      this.config = fullConfig.global;
+    }
+    if (fullConfig.slaves) {
+      this.slaves.clear();
+      fullConfig.slaves.forEach(slave => {
+        this.slaves.set(slave.unitId, slave);
+      });
+    }
+  }
+
   public createSlave(unitId: number, name: string): SlaveData {
     const slave: SlaveData = {
       id: Math.random().toString(36).substr(2, 9),
       unitId,
       name,
       holdingRegisters: new Array(1000).fill(0),
+      inputRegisters: new Array(1000).fill(0),
       coils: new Array(1000).fill(0),
+      discreteInputs: new Array(1000).fill(0),
       simulationRunning: false,
       simulationRules: [
         {

@@ -108,7 +108,9 @@ export default function App() {
               <div key="settings">
                 <SettingsView 
                   config={config} 
+                  slaves={slaves}
                   onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
+                  onImportConfig={(fullConfig) => socket?.emit('import-config', fullConfig)}
                 />
               </div>
             )}

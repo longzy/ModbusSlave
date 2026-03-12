@@ -59,6 +59,16 @@ async function startServer() {
     res.json({ success: true });
   });
 
+  app.post('/api/slaves/:unitId/input-registers', (req, res) => {
+    const { address, value } = req.body;
+    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
+    if (!slave) return res.status(404).json({ error: 'Slave not found' });
+    
+    (slave.inputRegisters as number[])[address] = value;
+    broadcast();
+    res.json({ success: true });
+  });
+
   // Write to coils
   app.post('/api/slaves/:unitId/coils', (req, res) => {
     const { address, value } = req.body;
@@ -66,6 +76,16 @@ async function startServer() {
     if (!slave) return res.status(404).json({ error: 'Slave not found' });
     
     (slave.coils as number[])[address] = value ? 1 : 0;
+    broadcast();
+    res.json({ success: true });
+  });
+
+  app.post('/api/slaves/:unitId/discrete-inputs', (req, res) => {
+    const { address, value } = req.body;
+    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
+    if (!slave) return res.status(404).json({ error: 'Slave not found' });
+    
+    (slave.discreteInputs as number[])[address] = value ? 1 : 0;
     broadcast();
     res.json({ success: true });
   });

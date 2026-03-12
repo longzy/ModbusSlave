@@ -23,21 +23,50 @@ export const HelpView = () => {
           <h3 className="text-xl font-bold">快速开始</h3>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card title="1. 启动服务" subtitle="默认配置">
+          <Card title="1. 启动服务" subtitle="协议选择">
             <p className="text-sm text-zinc-400 mt-2">
-              系统启动后默认开启 Modbus TCP 服务，监听端口 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">5020</code>。
+              系统支持 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">TCP</code> 和 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">RTU</code> 协议。默认开启 TCP 监听端口 5020。
             </p>
           </Card>
-          <Card title="2. 连接从站" subtitle="单元 ID">
+          <Card title="2. 配置从站" subtitle="单元 ID">
             <p className="text-sm text-zinc-400 mt-2">
-              默认从站 ID 为 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">1</code>。您可以在侧边栏添加更多虚拟设备。
+              默认从站 ID 为 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">1</code>。您可以在侧边栏添加更多虚拟设备，每个设备拥有独立的数据区。
             </p>
           </Card>
           <Card title="3. 交互测试" subtitle="读写操作">
             <p className="text-sm text-zinc-400 mt-2">
-              使用任何 Modbus 主站工具（如 Modscan 或自定义脚本）进行寄存器读写。
+              使用任何 Modbus 主站工具（如 Modscan、Poll 或自定义脚本）进行寄存器/线圈的读写。
             </p>
           </Card>
+        </div>
+      </section>
+
+      {/* RTU Mode Info */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 text-emerald-400">
+          <Network size={20} />
+          <h3 className="text-xl font-bold">RTU 模式说明</h3>
+        </div>
+        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            在“系统设置”中切换至 RTU 模式后，仿真器将通过指定的串口（或虚拟串口）进行通讯。
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div className="p-4 bg-black/30 rounded-xl border border-zinc-800">
+              <h4 className="text-xs font-bold text-zinc-500 uppercase mb-2">配置项</h4>
+              <ul className="text-xs space-y-2 text-zinc-400">
+                <li>• <span className="text-zinc-200">串口路径</span>: 如 /dev/ttyUSB0 或 COM1</li>
+                <li>• <span className="text-zinc-200">波特率</span>: 9600, 19200, 115200 等</li>
+                <li>• <span className="text-zinc-200">校验位</span>: None, Even, Odd</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-black/30 rounded-xl border border-zinc-800">
+              <h4 className="text-xs font-bold text-zinc-500 uppercase mb-2">注意事项</h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                在 Headless 模式下，请确保运行环境已安装必要的串口驱动，且 API 配置中的路径与物理设备一致。
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -114,6 +143,7 @@ export const HelpView = () => {
           <div className="p-8 border-b border-zinc-800">
             <p className="text-zinc-400 leading-relaxed">
               仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
+              <span className="text-emerald-500 font-bold ml-2">该模式同时支持 TCP 和 RTU 协议。</span>
             </p>
           </div>
           <div className="p-8 space-y-8">

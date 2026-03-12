@@ -32,7 +32,9 @@ export interface SlaveData {
   unitId: number;
   name: string;
   holdingRegisters: number[];
+  inputRegisters: number[];
   coils: number[];
+  discreteInputs: number[];
   simulationRunning: boolean;
   simulationRules: SimulationRule[];
 }
@@ -40,4 +42,10 @@ export interface SlaveData {
 export interface ErrorConfig {
   enabled: boolean;
   errorCode: number;
+}
+
+export interface FullConfig {
+  global: GlobalConfig;
+  slaves: SlaveData[];
+  version: string;
 }

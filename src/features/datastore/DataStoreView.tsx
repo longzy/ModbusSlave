@@ -1,26 +1,110 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'motion/react';
-import { Search } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData } from '../../types/modbus';
+import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
+import { ResponsiveContainer, LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 interface DataStoreViewProps {
   slave: SlaveData;
   onUpdate: (type: string, address: number, value: number) => void;
 }
 
+type TabType = 'holding' | 'input' | 'coil' | 'discrete';
+
 export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
+  const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterSimulated, setFilterSimulated] = useState(false);
   const [editingCell, setEditingCell] = useState<{ type: string, address: number } | null>(null);
   const [editValue, setEditValue] = useState('');
+  
+  // Trend Chart State
+  const [watchedAddress, setWatchedAddress] = useState<number | null>(null);
+  const [history, setHistory] = useState<Record<number, { time: string, value: number }[]>>({});
 
-  const filteredRegisters = useMemo(() => {
-    const registers = slave.holdingRegisters as number[];
-    return registers
-      .map((val, idx) => ({ address: idx, value: val }))
-      .filter(r => r.address.toString().includes(searchQuery) || r.value.toString().includes(searchQuery))
+  // Data Type Settings
+  const [dataType, setDataType] = useState<DataType>('Int16');
+  const [endianness, setEndianness] = useState<Endianness>('ABCD');
+
+  // Update history when slave data changes
+  React.useEffect(() => {
+    if (watchedAddress === null) return;
+    
+    const isRegister = activeTab === 'holding' || activeTab === 'input';
+    if (!isRegister) return;
+
+    const raw = activeTab === 'holding' ? slave.holdingRegisters : slave.inputRegisters;
+    const parsed = parseRegisters(raw, dataType, endianness);
+    const step = ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
+    const index = Math.floor(watchedAddress / step);
+    const value = parsed[index];
+
+    if (typeof value === 'number') {
+      setHistory(prev => {
+        const addrHistory = prev[watchedAddress] || [];
+        const newEntry = { time: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }), value };
+        const updatedHistory = [...addrHistory, newEntry].slice(-20); // Keep last 20 points
+        return { ...prev, [watchedAddress]: updatedHistory };
+      });
+    }
+  }, [slave, watchedAddress, activeTab, dataType, endianness]);
+
+  const filteredData = useMemo(() => {
+    let data: any[] = [];
+    const isRegister = activeTab === 'holding' || activeTab === 'input';
+    
+    if (isRegister) {
+      const raw = activeTab === 'holding' ? slave.holdingRegisters : slave.inputRegisters;
+      const parsed = parseRegisters(raw, dataType, endianness);
+      const step = ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
+      
+      data = parsed.map((val, idx) => {
+        const address = idx * step;
+        const hasRule = slave.simulationRules.some(r => r.address === address);
+        return { 
+          address, 
+          value: val,
+          hasRule,
+          hex: typeof val === 'number' ? '0x' + (val < 0 ? (val >>> 0) : val).toString(16).toUpperCase().padStart(isRegister ? 4 : 2, '0') : '-'
+        };
+      });
+    } else {
+      const raw = activeTab === 'coil' ? slave.coils : slave.discreteInputs;
+      data = raw.map((val, idx) => ({ address: idx, value: val, hasRule: false }));
+    }
+
+    return data
+      .filter(r => {
+        const matchesSearch = r.address.toString().includes(searchQuery) || r.value.toString().toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSimFilter = filterSimulated ? r.hasRule : true;
+        return matchesSearch && matchesSimFilter;
+      })
       .slice(0, 100);
-  }, [slave, searchQuery]);
+  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated]);
+
+  const handleUpdate = (address: number, value: string) => {
+    const numValue = parseFloat(value);
+    if (isNaN(numValue)) return;
+
+    if (activeTab === 'holding' || activeTab === 'input') {
+      const regs = writeValueToRegisters(numValue, dataType, endianness);
+      regs.forEach((v, i) => {
+        onUpdate(activeTab, address + i, v);
+      });
+    } else {
+      onUpdate(activeTab, address, numValue ? 1 : 0);
+    }
+    setEditingCell(null);
+  };
+
+  const tabs = [
+    { id: 'holding', label: '保持寄存器', icon: Hash, color: 'text-blue-400' },
+    { id: 'input', label: '输入寄存器', icon: Activity, color: 'text-purple-400' },
+    { id: 'coil', label: '线圈', icon: Binary, color: 'text-emerald-400' },
+    { id: 'discrete', label: '离散输入', icon: Activity, color: 'text-orange-400' },
+  ];
 
   return (
     <motion.div
@@ -29,86 +113,250 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
       exit={{ opacity: 0, y: -10 }}
       className="space-y-6"
     >
-      <header className="flex justify-between items-end">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">数据存储: {slave.name}</h2>
-          <p className="text-zinc-500 mt-1">直接编辑单元 ID {slave.unitId} 的寄存器数据。</p>
+          <p className="text-zinc-500 mt-1">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
         </div>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
-          <input
-            type="text"
-            placeholder="搜索地址或数值..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-64"
-          />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setFilterSimulated(!filterSimulated)}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm font-medium ${
+              filterSimulated 
+                ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' 
+                : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+            }`}
+          >
+            <Filter size={16} />
+            仅显示仿真
+          </button>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
+            <input
+              type="text"
+              placeholder="搜索地址或数值..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full md:w-64"
+            />
+          </div>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="保持寄存器" subtitle="读/写 (4x)">
-          <div className="max-h-[500px] overflow-y-auto border border-zinc-800 rounded-lg custom-scrollbar">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-800/50 text-zinc-400 sticky top-0">
-                <tr>
-                  <th className="px-4 py-2 font-medium">地址</th>
-                  <th className="px-4 py-2 font-medium">数值 (十进制)</th>
-                  <th className="px-4 py-2 font-medium">数值 (十六进制)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {filteredRegisters.map((reg) => (
-                  <tr 
-                    key={reg.address} 
-                    className="hover:bg-zinc-800/30 transition-colors group cursor-pointer"
-                    onClick={() => {
-                      setEditingCell({ type: 'holding', address: reg.address });
-                      setEditValue(reg.value.toString());
-                    }}
-                  >
-                    <td className="px-4 py-3 font-mono text-zinc-500">{reg.address.toString().padStart(4, '0')}</td>
-                    <td className="px-4 py-3">
-                      {editingCell?.address === reg.address && editingCell?.type === 'holding' ? (
-                        <input
-                          autoFocus
-                          type="number"
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          onBlur={() => onUpdate('holding', reg.address, parseInt(editValue) || 0)}
-                          onKeyDown={(e) => e.key === 'Enter' && onUpdate('holding', reg.address, parseInt(editValue) || 0)}
-                          className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 rounded px-2 py-0.5 w-24 outline-none"
-                        />
-                      ) : (
-                        <span className="font-medium text-zinc-200 group-hover:text-emerald-400 transition-colors">
-                          {reg.value}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-zinc-500">0x{reg.value.toString(16).toUpperCase().padStart(4, '0')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+      <AnimatePresence>
+        {watchedAddress !== null && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <Card 
+              title={`实时趋势: 地址 ${watchedAddress}`} 
+              subtitle={`数据类型: ${dataType} | 采样点: ${history[watchedAddress]?.length || 0}`}
+              action={
+                <button onClick={() => setWatchedAddress(null)} className="p-1 hover:bg-zinc-800 rounded">
+                  <X size={16} className="text-zinc-500" />
+                </button>
+              }
+            >
+              <div className="h-64 w-full mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ReLineChart data={history[watchedAddress] || []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                    <XAxis 
+                      dataKey="time" 
+                      stroke="#4b5563" 
+                      fontSize={10} 
+                      tickLine={false} 
+                      axisLine={false}
+                    />
+                    <YAxis 
+                      stroke="#4b5563" 
+                      fontSize={10} 
+                      tickLine={false} 
+                      axisLine={false}
+                      domain={['auto', 'auto']}
+                    />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: '#09090b', border: '1px solid #27272a', borderRadius: '8px' }}
+                      itemStyle={{ color: '#10b981', fontSize: '12px' }}
+                      labelStyle={{ color: '#71717a', fontSize: '10px', marginBottom: '4px' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="value" 
+                      stroke="#10b981" 
+                      strokeWidth={2} 
+                      dot={{ r: 3, fill: '#10b981', strokeWidth: 0 }}
+                      activeDot={{ r: 5, strokeWidth: 0 }}
+                      animationDuration={300}
+                    />
+                  </ReLineChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-        <Card title="线圈" subtitle="读/写 (0x)">
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3 max-h-[500px] overflow-y-auto p-2 custom-scrollbar">
-            {(slave.coils as number[]).slice(0, 128).map((val, idx) => (
-              <button
-                key={idx}
-                onClick={() => onUpdate('coil', idx, val ? 0 : 1)}
-                className={`aspect-square rounded-lg border flex flex-col items-center justify-center gap-1 transition-all ${
-                  val 
-                    ? 'bg-emerald-500 border-emerald-400 text-black shadow-lg shadow-emerald-500/20' 
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
-                }`}
-              >
-                <span className="text-[10px] font-bold opacity-50">{idx}</span>
-                <span className="text-xs font-black">{val ? '开启' : '关闭'}</span>
-              </button>
-            ))}
+      {/* Tabs */}
+      <div className="flex p-1 bg-zinc-900 border border-zinc-800 rounded-xl w-fit">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as TabType)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === tab.id 
+                ? 'bg-zinc-800 text-white shadow-sm' 
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <tab.icon size={16} className={activeTab === tab.id ? tab.color : ''} />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-6">
+        <Card 
+          title={tabs.find(t => t.id === activeTab)?.label || ''} 
+          subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
+        >
+          <div className="space-y-4">
+            {/* Register Settings Bar */}
+            {(activeTab === 'holding' || activeTab === 'input') && (
+              <div className="flex flex-wrap items-center gap-4 p-3 bg-zinc-950/50 border border-zinc-800 rounded-xl">
+                <div className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider">
+                  <Settings2 size={14} /> 解析设置
+                </div>
+                <div className="h-4 w-px bg-zinc-800 mx-2 hidden md:block" />
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-zinc-400">数据类型:</span>
+                  <select 
+                    value={dataType}
+                    onChange={(e) => setDataType(e.target.value as DataType)}
+                    className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
+                  >
+                    <option value="Int16">Int16 (1 Reg)</option>
+                    <option value="Uint16">Uint16 (1 Reg)</option>
+                    <option value="Int32">Int32 (2 Regs)</option>
+                    <option value="Uint32">Uint32 (2 Regs)</option>
+                    <option value="Float32">Float32 (2 Regs)</option>
+                  </select>
+                </div>
+                {['Int32', 'Uint32', 'Float32'].includes(dataType) && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-zinc-400">字节序:</span>
+                    <select 
+                      value={endianness}
+                      onChange={(e) => setEndianness(e.target.value as Endianness)}
+                      className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
+                    >
+                      <option value="ABCD">Big Endian (ABCD)</option>
+                      <option value="DCBA">Little Endian (DCBA)</option>
+                      <option value="BADC">Mid-Big Endian (BADC)</option>
+                      <option value="CDAB">Mid-Little Endian (CDAB)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'holding' || activeTab === 'input' ? (
+              <div className="max-h-[600px] overflow-y-auto border border-zinc-800 rounded-xl custom-scrollbar">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-zinc-800/50 text-zinc-400 sticky top-0">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">地址</th>
+                      <th className="px-4 py-2 font-medium">数值 ({dataType})</th>
+                      <th className="px-4 py-2 font-medium">状态</th>
+                      <th className="px-4 py-2 font-medium text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800">
+                    {filteredData.map((reg) => (
+                      <tr 
+                        key={reg.address} 
+                        className={`hover:bg-zinc-800/30 transition-colors group cursor-pointer ${watchedAddress === reg.address ? 'bg-emerald-500/5' : ''}`}
+                        onClick={() => {
+                          if (activeTab === 'input') return;
+                          setEditingCell({ type: activeTab, address: reg.address });
+                          setEditValue(reg.value.toString());
+                        }}
+                      >
+                        <td className="px-4 py-3 font-mono text-zinc-500">{reg.address.toString().padStart(4, '0')}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col">
+                            {editingCell?.address === reg.address && editingCell?.type === activeTab ? (
+                              <input
+                                autoFocus
+                                type="number"
+                                step={dataType === 'Float32' ? '0.01' : '1'}
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                onBlur={() => handleUpdate(reg.address, editValue)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleUpdate(reg.address, editValue)}
+                                className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 rounded px-2 py-0.5 w-32 outline-none"
+                              />
+                            ) : (
+                              <span className={`font-medium transition-colors ${activeTab === 'holding' ? 'text-zinc-200 group-hover:text-emerald-400' : 'text-zinc-400'}`}>
+                                {dataType === 'Float32' ? Number(reg.value).toFixed(4) : reg.value}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-zinc-600 font-mono">{reg.hex}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          {reg.hasRule && (
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full w-fit">
+                              <div className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
+                              仿真中
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setWatchedAddress(reg.address === watchedAddress ? null : reg.address);
+                            }}
+                            className={`p-2 rounded-lg transition-all ${
+                              watchedAddress === reg.address 
+                                ? 'bg-emerald-500 text-black' 
+                                : 'text-zinc-500 hover:bg-zinc-800 hover:text-white'
+                            }`}
+                            title="查看实时趋势"
+                          >
+                            <LineChart size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 max-h-[600px] overflow-y-auto p-2 custom-scrollbar">
+                {filteredData.map((item) => (
+                  <button
+                    key={item.address}
+                    disabled={activeTab === 'discrete'}
+                    onClick={() => onUpdate(activeTab, item.address, item.value ? 0 : 1)}
+                    className={`aspect-square rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
+                      item.value 
+                        ? activeTab === 'coil' 
+                          ? 'bg-emerald-500 border-emerald-400 text-black shadow-lg shadow-emerald-500/20' 
+                          : 'bg-orange-500 border-orange-400 text-black shadow-lg shadow-orange-500/20'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                    } ${activeTab === 'discrete' ? 'cursor-default' : 'cursor-pointer'}`}
+                  >
+                    <span className="text-[10px] font-bold opacity-50">{item.address}</span>
+                    <span className="text-xs font-black">{item.value ? 'ON' : 'OFF'}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </Card>
       </div>

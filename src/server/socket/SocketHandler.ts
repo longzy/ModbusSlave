@@ -54,8 +54,12 @@ export class SocketHandler {
         if (slave) {
           if (type === 'holding') {
             (slave.holdingRegisters as number[])[address] = value;
+          } else if (type === 'input') {
+            (slave.inputRegisters as number[])[address] = value;
           } else if (type === 'coil') {
             (slave.coils as number[])[address] = value ? 1 : 0;
+          } else if (type === 'discrete') {
+            (slave.discreteInputs as number[])[address] = value ? 1 : 0;
           }
           this.broadcastUpdate();
         }
@@ -95,6 +99,17 @@ export class SocketHandler {
         logger.info('Socket', `Update error config: Enabled ${config.enabled}`);
         slaveManager.updateErrorConfig(config);
         this.io.emit('error-config-update', slaveManager.getErrorConfig());
+      });
+
+      socket.on('import-config', (fullConfig) => {
+        logger.info('Socket', 'Importing full configuration');
+        slaveManager.setFullConfig(fullConfig);
+        this.broadcastUpdate();
+        this.io.emit('config-update', slaveManager.getConfig());
+        this.io.emit('error-config-update', slaveManager.getErrorConfig());
+        if (this.modbusServer) {
+          this.modbusServer.restart();
+        }
       });
 
       socket.on('disconnect', () => {
