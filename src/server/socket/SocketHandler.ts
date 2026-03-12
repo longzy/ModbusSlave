@@ -65,6 +65,27 @@ export class SocketHandler {
         }
       });
 
+      socket.on('batch-update-registers', ({ unitId, type, startAddress, endAddress, value }) => {
+        logger.debug('Socket', `Batch update: Unit ${unitId}, ${type} ${startAddress}-${endAddress} = ${value}`);
+        const slave = slaveManager.getSlave(unitId);
+        if (slave) {
+          let targetArray: number[];
+          if (type === 'holding') targetArray = slave.holdingRegisters as number[];
+          else if (type === 'input') targetArray = slave.inputRegisters as number[];
+          else if (type === 'coil') targetArray = slave.coils as number[];
+          else if (type === 'discrete') targetArray = slave.discreteInputs as number[];
+          else return;
+
+          const val = (type === 'coil' || type === 'discrete') ? (value ? 1 : 0) : value;
+          for (let i = startAddress; i <= endAddress; i++) {
+            if (i >= 0 && i < targetArray.length) {
+              targetArray[i] = val;
+            }
+          }
+          this.broadcastUpdate();
+        }
+      });
+
       socket.on('toggle-simulation', ({ unitId, running }) => {
         logger.info('Socket', `Toggle simulation: Unit ${unitId}, Running ${running}`);
         const slave = slaveManager.getSlave(unitId);
@@ -99,6 +120,12 @@ export class SocketHandler {
         logger.info('Socket', `Update error config: Enabled ${config.enabled}`);
         slaveManager.updateErrorConfig(config);
         this.io.emit('error-config-update', slaveManager.getErrorConfig());
+      });
+
+      socket.on('update-stress-config', (config) => {
+        logger.info('Socket', `Update stress config: Enabled ${config.enabled}`);
+        slaveManager.updateStressConfig(config);
+        this.io.emit('config-update', slaveManager.getConfig());
       });
 
       socket.on('import-config', (fullConfig) => {

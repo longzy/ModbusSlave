@@ -1,6 +1,6 @@
-import React, { useRef, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Terminal, Trash2, Download } from 'lucide-react';
+import React, { useRef, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Terminal, Trash2, Download, ChevronRight, ChevronDown, Binary, Info } from 'lucide-react';
 import { LogEntry } from '../../hooks/useModbusSocket';
 
 interface LogsViewProps {
@@ -9,12 +9,13 @@ interface LogsViewProps {
 
 export const LogsView = ({ logs }: LogsViewProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [expandedLog, setExpandedLog] = useState<number | null>(null);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && expandedLog === null) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [logs]);
+  }, [logs, expandedLog]);
 
   const getLevelColor = (level: string) => {
     switch (level) {
@@ -37,6 +38,20 @@ export const LogsView = ({ logs }: LogsViewProps) => {
     URL.revokeObjectURL(url);
   };
 
+  const getFunctionCodeName = (code: number) => {
+    const names: Record<number, string> = {
+      1: 'Read Coils (0x01)',
+      2: 'Read Discrete Inputs (0x02)',
+      3: 'Read Holding Registers (0x03)',
+      4: 'Read Input Registers (0x04)',
+      5: 'Write Single Coil (0x05)',
+      6: 'Write Single Register (0x06)',
+      15: 'Write Multiple Coils (0x0F)',
+      16: 'Write Multiple Registers (0x10)',
+    };
+    return names[code] || `Unknown (${code})`;
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -52,7 +67,7 @@ export const LogsView = ({ logs }: LogsViewProps) => {
         <div className="flex gap-2">
           <button 
             onClick={downloadLogs}
-            className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-sm transition-colors"
+            className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm transition-colors"
           >
             <Download size={16} />
             导出日志
@@ -61,13 +76,13 @@ export const LogsView = ({ logs }: LogsViewProps) => {
       </header>
 
       <div className="flex-1 min-h-0 bg-black border border-zinc-800 rounded-2xl overflow-hidden flex flex-col font-mono text-xs">
-        <div className="flex items-center justify-between px-4 py-2 bg-zinc-900 border-bottom border-zinc-800">
+        <div className="flex items-center justify-between px-4 py-2 bg-zinc-900 border-b border-zinc-800">
           <div className="flex items-center gap-2 text-zinc-500">
             <Terminal size={14} />
             <span>GATEWAY TERMINAL</span>
           </div>
           <div className="text-[10px] text-zinc-600">
-            {logs.length} 条记录
+            {logs.length} 条记录 | 点击报文查看协议树
           </div>
         </div>
         
@@ -81,19 +96,88 @@ export const LogsView = ({ logs }: LogsViewProps) => {
             </div>
           ) : (
             logs.map((log, i) => (
-              <div key={i} className="group flex gap-3 hover:bg-zinc-900/50 py-0.5 px-1 rounded transition-colors">
-                <span className="text-zinc-600 shrink-0">
-                  {new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                </span>
-                <span className={`font-bold shrink-0 w-12 ${getLevelColor(log.level)}`}>
-                  {log.level}
-                </span>
-                <span className="text-zinc-500 shrink-0 w-24 truncate">
-                  [{log.source}]
-                </span>
-                <span className="text-zinc-300 break-all">
-                  {log.message}
-                </span>
+              <div key={i} className="flex flex-col">
+                <div 
+                  onClick={() => log.details ? setExpandedLog(expandedLog === i ? null : i) : null}
+                  className={`group flex gap-3 hover:bg-zinc-900/50 py-1 px-2 rounded transition-colors cursor-pointer ${expandedLog === i ? 'bg-zinc-900/80' : ''}`}
+                >
+                  <span className="text-zinc-600 shrink-0">
+                    {new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </span>
+                  <span className={`font-bold shrink-0 w-12 ${getLevelColor(log.level)}`}>
+                    {log.level}
+                  </span>
+                  <span className="text-zinc-500 shrink-0 w-24 truncate">
+                    [{log.source}]
+                  </span>
+                  <span className="text-zinc-300 break-all flex-1">
+                    {log.message}
+                  </span>
+                  {log.details && (
+                    <div className="text-zinc-600 group-hover:text-emerald-500 transition-colors">
+                      {expandedLog === i ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </div>
+                  )}
+                </div>
+                
+                <AnimatePresence>
+                  {expandedLog === i && log.details && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="overflow-hidden bg-zinc-950/50 border-l-2 border-emerald-500/30 ml-4 my-1"
+                    >
+                      <div className="p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-emerald-500/80 mb-2">
+                          <Binary size={14} />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">协议树解析 (Protocol Tree)</span>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-[11px]">
+                          <div className="flex justify-between border-b border-zinc-900 pb-1">
+                            <span className="text-zinc-500">传输协议</span>
+                            <span className="text-zinc-200 font-bold">{log.details.protocol || 'Unknown'}</span>
+                          </div>
+                          <div className="flex justify-between border-b border-zinc-900 pb-1">
+                            <span className="text-zinc-500">单元 ID (Unit ID)</span>
+                            <span className="text-emerald-400 font-bold">{log.details.unitId}</span>
+                          </div>
+                          <div className="flex justify-between border-b border-zinc-900 pb-1">
+                            <span className="text-zinc-500">功能码 (Function)</span>
+                            <span className="text-blue-400 font-bold">{getFunctionCodeName(log.details.functionCode)}</span>
+                          </div>
+                          <div className="flex justify-between border-b border-zinc-900 pb-1">
+                            <span className="text-zinc-500">起始地址 (Address)</span>
+                            <span className="text-amber-400 font-bold">{log.details.address} (0x{log.details.address.toString(16).toUpperCase().padStart(4, '0')})</span>
+                          </div>
+                          {log.details.quantity !== undefined && (
+                            <div className="flex justify-between border-b border-zinc-900 pb-1">
+                              <span className="text-zinc-500">数量 (Quantity)</span>
+                              <span className="text-zinc-200 font-bold">{log.details.quantity}</span>
+                            </div>
+                          )}
+                          {log.details.value !== undefined && (
+                            <div className="flex justify-between border-b border-zinc-900 pb-1">
+                              <span className="text-zinc-500">写入值 (Value)</span>
+                              <span className="text-emerald-400 font-bold">{log.details.value}</span>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="mt-4 p-2 bg-black rounded border border-zinc-900">
+                          <div className="flex items-center gap-2 text-zinc-600 mb-1">
+                            <Info size={10} />
+                            <span className="text-[9px] uppercase">原始报文摘要</span>
+                          </div>
+                          <code className="text-[10px] text-zinc-500 break-all">
+                            {log.details.protocol === 'TCP' ? '[MBAP Header] [PDU]' : '[Unit ID] [PDU] [CRC]'}
+                          </code>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ))
           )}

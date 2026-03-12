@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { motion } from 'motion/react';
-import { ShieldAlert, Info, Cpu, Network, Download, Upload, FileJson } from 'lucide-react';
+import { ShieldAlert, Info, Cpu, Network, Download, Upload, FileJson, Activity } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { GlobalConfig, ProtocolType, RTUConfig, FullConfig, SlaveData } from '../../types/modbus';
 
@@ -214,6 +214,61 @@ export const SettingsView = ({ config, slaves, onUpdateConfig, onImportConfig }:
                 <option value={0x03}>0x03 - 非法数据值 (Illegal Data Value)</option>
                 <option value={0x04}>0x04 - 从站设备故障 (Slave Device Failure)</option>
               </select>
+            </div>
+          </div>
+        </Card>
+
+        <Card title="网络压力仿真" subtitle="网络抖动与断开模拟">
+          <div className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-amber-500/5 border border-amber-500/10 rounded-xl">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${config.stress.enabled ? 'bg-amber-500 text-black' : 'bg-zinc-800 text-zinc-500'}`}>
+                  <Activity size={20} />
+                </div>
+                <div>
+                  <p className="font-bold text-sm">启用压力模拟</p>
+                  <p className="text-xs text-zinc-500">模拟不稳定的网络环境</p>
+                </div>
+              </div>
+              <button
+                onClick={() => onUpdateConfig({ stress: { ...config.stress, enabled: !config.stress.enabled } })}
+                className={`w-12 h-6 rounded-full transition-all relative ${config.stress.enabled ? 'bg-amber-500' : 'bg-zinc-700'}`}
+              >
+                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${config.stress.enabled ? 'right-1' : 'left-1'}`} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">响应抖动 (ms)</label>
+                <div className="flex items-center gap-2">
+                  <input 
+                    type="number"
+                    value={config.stress.jitterMin}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMin: parseInt(e.target.value) || 0 } })}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                    placeholder="Min"
+                  />
+                  <span className="text-zinc-600">-</span>
+                  <input 
+                    type="number"
+                    value={config.stress.jitterMax}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMax: parseInt(e.target.value) || 0 } })}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                    placeholder="Max"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">随机断开概率 (%)</label>
+                <input 
+                  type="number"
+                  min="0" max="100"
+                  value={config.stress.disconnectChance}
+                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, disconnectChance: parseInt(e.target.value) || 0 } })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                />
+              </div>
             </div>
           </div>
         </Card>

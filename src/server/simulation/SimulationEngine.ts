@@ -33,9 +33,21 @@ export class SimulationEngine {
               const offset = rule.offset || 0;
               const val = Math.sin(time * freq) * amp + offset;
               registers[rule.address] = Math.floor(Math.max(0, val)) % 65536;
+            } else if (rule.type === 'script' && rule.script) {
+              try {
+                const H = slave.holdingRegisters;
+                const I = slave.inputRegisters;
+                const C = slave.coils;
+                const D = slave.discreteInputs;
+                const fn = new Function('H', 'I', 'C', 'D', rule.script);
+                fn(H, I, C, D);
+                changed = true;
+              } catch (err: any) {
+                logger.error('SimulationEngine', `Script error on slave ${slave.unitId}: ${err.message}`);
+              }
             }
             
-            if (registers[rule.address] !== oldVal) {
+            if (rule.type !== 'script' && registers[rule.address] !== oldVal) {
               changed = true;
               logger.debug('SimulationEngine', `Slave ${slave.unitId} Register ${rule.address} updated: ${oldVal} -> ${registers[rule.address]}`);
             }

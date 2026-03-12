@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Play, Pause, Plus, Trash2, Zap } from 'lucide-react';
+import { Play, Pause, Plus, Trash2, Zap, Code2 } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, SimulationRule } from '../../types/modbus';
 
@@ -24,6 +24,7 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
       frequency: newRule.frequency,
       amplitude: newRule.amplitude,
       offset: newRule.offset,
+      script: newRule.script,
     };
     onUpdateRules([...slave.simulationRules, rule]);
   };
@@ -71,17 +72,21 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                   <option value="increment">自动递增</option>
                   <option value="random">随机范围</option>
                   <option value="sine">正弦波</option>
+                  <option value="script">脚本逻辑 (JS)</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">目标地址</label>
-                <input 
-                  type="number"
-                  value={newRule.address ?? 0}
-                  onChange={(e) => setNewRule({...newRule, address: parseInt(e.target.value) || 0})}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
-                />
-              </div>
+              
+              {newRule.type !== 'script' && (
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">目标地址</label>
+                  <input 
+                    type="number"
+                    value={newRule.address ?? 0}
+                    onChange={(e) => setNewRule({...newRule, address: parseInt(e.target.value) || 0})}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                  />
+                </div>
+              )}
               
               {newRule.type === 'increment' && (
                 <div>
@@ -153,6 +158,24 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                 </div>
               )}
 
+              {newRule.type === 'script' && (
+                <div className="space-y-2">
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">JavaScript 代码</label>
+                  <div className="text-[10px] text-zinc-500 mb-2 leading-relaxed">
+                    可用变量: <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">H</code>(保持寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">I</code>(输入寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">C</code>(线圈), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">D</code>(离散输入)。<br/>
+                    示例: <code className="text-zinc-400">if (H[0] &gt; 100) H[1] = 1;</code><br/>
+                    联动: <code className="text-zinc-400">H[2] = H[0] * 0.1 + H[1];</code>
+                  </div>
+                  <textarea 
+                    rows={5}
+                    value={newRule.script || ''}
+                    onChange={(e) => setNewRule({...newRule, script: e.target.value})}
+                    placeholder="if (H[0] > 100) { H[1] = 1; }"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 custom-scrollbar"
+                  />
+                </div>
+              )}
+
               <button
                 onClick={addRule}
                 className="w-full bg-zinc-100 hover:bg-white text-black font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 mt-4"
@@ -176,23 +199,29 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                 slave.simulationRules.map(rule => (
                   <div key={rule.id} className="flex items-center justify-between p-4 bg-zinc-900/50 border border-zinc-800 rounded-xl group">
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                      <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0">
                         {rule.type === 'increment' && <Plus size={18} />}
                         {rule.type === 'random' && <Zap size={18} />}
                         {rule.type === 'sine' && <Activity size={18} />}
+                        {rule.type === 'script' && <Code2 size={18} />}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-zinc-200 uppercase text-xs">
-                            {rule.type === 'increment' ? '自动递增' : rule.type === 'random' ? '随机范围' : '正弦波'}
+                            {rule.type === 'increment' ? '自动递增' : rule.type === 'random' ? '随机范围' : rule.type === 'sine' ? '正弦波' : '脚本逻辑'}
                           </span>
-                          <span className="text-zinc-600 text-xs">@</span>
-                          <span className="font-mono text-emerald-500 text-xs">地址:{rule.address}</span>
+                          {rule.type !== 'script' && (
+                            <>
+                              <span className="text-zinc-600 text-xs">@</span>
+                              <span className="font-mono text-emerald-500 text-xs">地址:{rule.address}</span>
+                            </>
+                          )}
                         </div>
-                        <div className="text-[10px] text-zinc-500 mt-0.5">
+                        <div className="text-[10px] text-zinc-500 mt-0.5 truncate max-w-md">
                           {rule.type === 'increment' && `步长: ${rule.step}`}
                           {rule.type === 'random' && `范围: ${rule.min} - ${rule.max}`}
                           {rule.type === 'sine' && `频率: ${rule.frequency}Hz, 振幅: ${rule.amplitude}, 偏移: ${rule.offset}`}
+                          {rule.type === 'script' && <span className="font-mono text-emerald-500/70">{rule.script}</span>}
                         </div>
                       </div>
                     </div>

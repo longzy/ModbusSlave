@@ -41,11 +41,34 @@ export class ModbusServer {
 
   private startTcp(port: number) {
     this.netServer = new NetServer();
+    
+    this.netServer.on('connection', (socket) => {
+      const config = slaveManager.getConfig();
+      if (config.stress.enabled && config.stress.disconnectChance > 0) {
+        if (Math.random() * 100 < config.stress.disconnectChance) {
+          logger.warn('Stress', `Randomly dropping connection from ${socket.remoteAddress}`);
+          socket.destroy();
+          return;
+        }
+      }
+      logger.info('ModbusServer', `New TCP connection from ${socket.remoteAddress}`);
+    });
+
     this.modbusTcpServer = new Modbus.server.TCP(this.netServer);
     this.setupTcpHandlers();
     this.netServer.listen(port, () => {
       logger.info('ModbusServer', `TCP Server listening on port ${port}`);
     });
+  }
+
+  private async applyStress() {
+    const config = slaveManager.getConfig();
+    if (config.stress.enabled && config.stress.jitterMax > 0) {
+      const delay = Math.floor(Math.random() * (config.stress.jitterMax - config.stress.jitterMin + 1)) + config.stress.jitterMin;
+      if (delay > 0) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
   }
 
   private startRtu(config: any) {
@@ -124,8 +147,16 @@ export class ModbusServer {
   }
 
   private setupTcpHandlers() {
-    this.modbusTcpServer.on('readHoldingRegisters', (request: any, response: any, cb: any) => {
-      logger.debug('ModbusTCP', `Read Holding Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+    this.modbusTcpServer.on('readHoldingRegisters', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 3,
+        address: request.address,
+        quantity: request.quantity,
+        protocol: 'TCP'
+      };
+      logger.debug('ModbusTCP', `Read Holding Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (!slave) return cb(0x0B);
       if (slaveManager.getErrorConfig().enabled) return cb(slaveManager.getErrorConfig().errorCode);
@@ -141,8 +172,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('readInputRegisters', (request: any, response: any, cb: any) => {
-      logger.debug('ModbusTCP', `Read Input Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+    this.modbusTcpServer.on('readInputRegisters', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 4,
+        address: request.address,
+        quantity: request.quantity,
+        protocol: 'TCP'
+      };
+      logger.debug('ModbusTCP', `Read Input Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (!slave) return cb(0x0B);
       if (slaveManager.getErrorConfig().enabled) return cb(slaveManager.getErrorConfig().errorCode);
@@ -158,8 +197,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('writeSingleRegister', (request: any, response: any, cb: any) => {
-      logger.info('ModbusTCP', `Write Single Register: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`);
+    this.modbusTcpServer.on('writeSingleRegister', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 6,
+        address: request.address,
+        value: request.value,
+        protocol: 'TCP'
+      };
+      logger.info('ModbusTCP', `Write Single Register: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (slave) {
         (slave.holdingRegisters as number[])[request.address] = request.value;
@@ -168,8 +215,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('writeMultipleRegisters', (request: any, response: any, cb: any) => {
-      logger.info('ModbusTCP', `Write Multiple Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.values.length}`);
+    this.modbusTcpServer.on('writeMultipleRegisters', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 16,
+        address: request.address,
+        quantity: request.values.length,
+        protocol: 'TCP'
+      };
+      logger.info('ModbusTCP', `Write Multiple Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.values.length}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (slave) {
         const start = request.address;
@@ -183,8 +238,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('readCoils', (request: any, response: any, cb: any) => {
-      logger.debug('ModbusTCP', `Read Coils: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+    this.modbusTcpServer.on('readCoils', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 1,
+        address: request.address,
+        quantity: request.quantity,
+        protocol: 'TCP'
+      };
+      logger.debug('ModbusTCP', `Read Coils: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (!slave) return cb(0x0B);
       const start = request.address;
@@ -198,8 +261,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('readDiscreteInputs', (request: any, response: any, cb: any) => {
-      logger.debug('ModbusTCP', `Read Discrete Inputs: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`);
+    this.modbusTcpServer.on('readDiscreteInputs', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 2,
+        address: request.address,
+        quantity: request.quantity,
+        protocol: 'TCP'
+      };
+      logger.debug('ModbusTCP', `Read Discrete Inputs: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (!slave) return cb(0x0B);
       const start = request.address;
@@ -213,8 +284,16 @@ export class ModbusServer {
       cb();
     });
 
-    this.modbusTcpServer.on('writeSingleCoil', (request: any, response: any, cb: any) => {
-      logger.info('ModbusTCP', `Write Single Coil: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`);
+    this.modbusTcpServer.on('writeSingleCoil', async (request: any, response: any, cb: any) => {
+      await this.applyStress();
+      const details = {
+        unitId: request.unitId,
+        functionCode: 5,
+        address: request.address,
+        value: request.value,
+        protocol: 'TCP'
+      };
+      logger.info('ModbusTCP', `Write Single Coil: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`, details);
       const slave = slaveManager.getSlave(request.unitId);
       if (slave) {
         (slave.coils as number[])[request.address] = request.value ? 1 : 0;

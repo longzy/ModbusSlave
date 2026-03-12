@@ -1,7 +1,132 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard } from 'lucide-react';
+import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard, Play, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
+
+const ApiConsole = () => {
+  const [method, setMethod] = useState('GET');
+  const [path, setPath] = useState('/api/slaves');
+  const [body, setBody] = useState('{\n  "address": 0,\n  "value": 100\n}');
+  const [response, setResponse] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleTest = async () => {
+    setLoading(true);
+    try {
+      const options: RequestInit = {
+        method,
+        headers: method === 'POST' ? { 'Content-Type': 'application/json' } : {},
+      };
+      if (method === 'POST') {
+        options.body = body;
+      }
+      
+      const res = await fetch(path, options);
+      const data = await res.json();
+      setResponse({
+        status: res.status,
+        data
+      });
+    } catch (err: any) {
+      setResponse({
+        status: 'Error',
+        data: err.message
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const endpoints = [
+    { method: 'GET', path: '/api/slaves', label: '获取所有从站' },
+    { method: 'GET', path: '/api/config', label: '获取全局配置' },
+    { method: 'POST', path: '/api/slaves/1/registers', label: '写入从站 1 寄存器' },
+    { method: 'POST', path: '/api/slaves/1/coils', label: '写入从站 1 线圈' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            {endpoints.map((ep, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  setMethod(ep.method);
+                  setPath(ep.path);
+                }}
+                className={`text-[10px] font-bold px-2 py-1 rounded border transition-all ${
+                  path === ep.path ? 'bg-emerald-500 border-emerald-400 text-black' : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                }`}
+              >
+                {ep.label}
+              </button>
+            ))}
+          </div>
+          
+          <div className="flex gap-2">
+            <select 
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+              className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm font-bold text-emerald-400 outline-none"
+            >
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+            </select>
+            <input 
+              type="text"
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-2 text-sm font-mono text-zinc-300 outline-none focus:ring-1 focus:ring-emerald-500/50"
+            />
+          </div>
+
+          {method === 'POST' && (
+            <textarea 
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={4}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs font-mono text-emerald-500/80 outline-none focus:ring-1 focus:ring-emerald-500/50"
+            />
+          )}
+
+          <button
+            onClick={handleTest}
+            disabled={loading}
+            className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-black font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition-all"
+          >
+            {loading ? <div className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" /> : <Play size={16} fill="currentColor" />}
+            发送请求
+          </button>
+        </div>
+
+        <div className="bg-black border border-zinc-800 rounded-2xl overflow-hidden flex flex-col">
+          <div className="px-4 py-2 bg-zinc-900 border-b border-zinc-800 flex justify-between items-center">
+            <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">响应结果 (Response)</span>
+            {response && (
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${response.status === 200 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                STATUS: {response.status}
+              </span>
+            )}
+          </div>
+          <div className="flex-1 p-4 overflow-auto max-h-[300px]">
+            {response ? (
+              <pre className="text-xs font-mono text-zinc-400 leading-relaxed">
+                {JSON.stringify(response.data, null, 2)}
+              </pre>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-zinc-700 gap-2 py-10">
+                <Terminal size={32} opacity={0.2} />
+                <p className="text-xs italic">等待请求发送...</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const HelpView = () => {
   return (
@@ -131,6 +256,17 @@ export const HelpView = () => {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* API Console */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-2 text-emerald-400">
+          <Terminal size={20} />
+          <h3 className="text-xl font-bold">内置 API 控制台</h3>
+        </div>
+        <Card title="交互式测试" subtitle="实时调用网关接口">
+          <ApiConsole />
+        </Card>
       </section>
 
       {/* Headless Mode */}

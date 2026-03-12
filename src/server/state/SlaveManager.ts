@@ -12,7 +12,8 @@ export class SlaveManager {
       stopBits: 1,
       parity: 'none'
     },
-    error: { enabled: false, errorCode: 0x01 }
+    error: { enabled: false, errorCode: 0x01 },
+    stress: { enabled: false, jitterMin: 0, jitterMax: 500, disconnectChance: 0 }
   };
 
   constructor() {
@@ -82,6 +83,9 @@ export class SlaveManager {
     if (newConfig.error) {
       Object.assign(this.config.error, newConfig.error);
     }
+    if (newConfig.stress) {
+      Object.assign(this.config.stress, newConfig.stress);
+    }
     if (newConfig.rtu) {
       Object.assign(this.config.rtu, newConfig.rtu);
     }
@@ -96,6 +100,10 @@ export class SlaveManager {
 
   public updateErrorConfig(config: Partial<ErrorConfig>) {
     Object.assign(this.config.error, config);
+  }
+
+  public updateStressConfig(config: any) {
+    Object.assign(this.config.stress, config);
   }
 }
 

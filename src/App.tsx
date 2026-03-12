@@ -87,6 +87,7 @@ export default function App() {
                 <DataStoreView 
                   slave={activeSlave} 
                   onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
+                  onBatchUpdate={(type, startAddress, endAddress, value) => socket?.emit('batch-update-registers', { unitId: selectedUnitId, type, startAddress, endAddress, value })}
                 />
               </div>
             )}

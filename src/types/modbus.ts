@@ -8,16 +8,24 @@ export interface RTUConfig {
   parity: 'none' | 'even' | 'mark' | 'odd' | 'space';
 }
 
+export interface StressConfig {
+  enabled: boolean;
+  jitterMin: number;
+  jitterMax: number;
+  disconnectChance: number; // 0-100
+}
+
 export interface GlobalConfig {
   protocol: ProtocolType;
   tcpPort: number;
   rtu: RTUConfig;
   error: ErrorConfig;
+  stress: StressConfig;
 }
 
 export interface SimulationRule {
   id: string;
-  type: 'increment' | 'random' | 'sine';
+  type: 'increment' | 'random' | 'sine' | 'script';
   address: number;
   step?: number;
   min?: number;
@@ -25,6 +33,7 @@ export interface SimulationRule {
   frequency?: number;
   amplitude?: number;
   offset?: number;
+  script?: string;
 }
 
 export interface SlaveData {

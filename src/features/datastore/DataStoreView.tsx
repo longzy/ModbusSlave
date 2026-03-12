@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X } from 'lucide-react';
+import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData } from '../../types/modbus';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
@@ -9,16 +9,27 @@ import { ResponsiveContainer, LineChart as ReLineChart, Line, XAxis, YAxis, Cart
 interface DataStoreViewProps {
   slave: SlaveData;
   onUpdate: (type: string, address: number, value: number) => void;
+  onBatchUpdate?: (type: string, startAddress: number, endAddress: number, value: number) => void;
 }
 
 type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 
-export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
+export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSimulated, setFilterSimulated] = useState(false);
   const [editingCell, setEditingCell] = useState<{ type: string, address: number } | null>(null);
   const [editValue, setEditValue] = useState('');
+  
+  // Batch Fill State
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [batchStart, setBatchStart] = useState<number>(0);
+  const [batchEnd, setBatchEnd] = useState<number>(100);
+  const [batchValue, setBatchValue] = useState<string>('0');
+  
+  // View Range State
+  const [startAddress, setStartAddress] = useState<number>(0);
+  const [dataLength, setDataLength] = useState<number>(100);
   
   // Trend Chart State
   const [watchedAddress, setWatchedAddress] = useState<number | null>(null);
@@ -77,12 +88,12 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
 
     return data
       .filter(r => {
+        const inRange = r.address >= startAddress && r.address < startAddress + dataLength;
         const matchesSearch = r.address.toString().includes(searchQuery) || r.value.toString().toLowerCase().includes(searchQuery.toLowerCase());
         const matchesSimFilter = filterSimulated ? r.hasRule : true;
-        return matchesSearch && matchesSimFilter;
-      })
-      .slice(0, 100);
-  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated]);
+        return inRange && matchesSearch && matchesSimFilter;
+      });
+  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, startAddress, dataLength]);
 
   const handleUpdate = (address: number, value: string) => {
     const numValue = parseFloat(value);
@@ -99,6 +110,13 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
     setEditingCell(null);
   };
 
+  const handleBatchSubmit = () => {
+    const numValue = parseFloat(batchValue);
+    if (isNaN(numValue) || !onBatchUpdate) return;
+    onBatchUpdate(activeTab, batchStart, batchEnd, numValue);
+    setIsBatchModalOpen(false);
+  };
+
   const tabs = [
     { id: 'holding', label: '保持寄存器', icon: Hash, color: 'text-blue-400' },
     { id: 'input', label: '输入寄存器', icon: Activity, color: 'text-purple-400' },
@@ -113,15 +131,22 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
       exit={{ opacity: 0, y: -10 }}
       className="space-y-6"
     >
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">数据存储: {slave.name}</h2>
-          <p className="text-zinc-500 mt-1">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-3xl font-bold tracking-tight truncate">数据存储: {slave.name}</h2>
+          <p className="text-zinc-500 mt-1 truncate">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <button
+            onClick={() => setIsBatchModalOpen(true)}
+            className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-sm font-medium transition-all whitespace-nowrap"
+          >
+            <CopyPlus size={16} />
+            批量填充
+          </button>
           <button
             onClick={() => setFilterSimulated(!filterSimulated)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm font-medium ${
+            className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg border transition-all text-sm font-medium whitespace-nowrap ${
               filterSimulated 
                 ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' 
                 : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
@@ -130,14 +155,14 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
             <Filter size={16} />
             仅显示仿真
           </button>
-          <div className="relative">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
             <input
               type="text"
               placeholder="搜索地址或数值..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full md:w-64"
+              className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full"
             />
           </div>
         </div>
@@ -224,44 +249,75 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
           subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
         >
           <div className="space-y-4">
-            {/* Register Settings Bar */}
-            {(activeTab === 'holding' || activeTab === 'input') && (
-              <div className="flex flex-wrap items-center gap-4 p-3 bg-zinc-950/50 border border-zinc-800 rounded-xl">
-                <div className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider">
-                  <Settings2 size={14} /> 解析设置
-                </div>
-                <div className="h-4 w-px bg-zinc-800 mx-2 hidden md:block" />
+            {/* View Range & Register Settings Bar */}
+            <div className="flex flex-col xl:flex-row xl:items-center gap-4 p-4 bg-zinc-950/50 border border-zinc-800 rounded-xl">
+              <div className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider shrink-0">
+                <Settings2 size={14} /> 视图与解析设置
+              </div>
+              
+              <div className="hidden xl:block h-4 w-px bg-zinc-800 shrink-0" />
+              
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-400">数据类型:</span>
-                  <select 
-                    value={dataType}
-                    onChange={(e) => setDataType(e.target.value as DataType)}
-                    className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
-                  >
-                    <option value="Int16">Int16 (1 Reg)</option>
-                    <option value="Uint16">Uint16 (1 Reg)</option>
-                    <option value="Int32">Int32 (2 Regs)</option>
-                    <option value="Uint32">Uint32 (2 Regs)</option>
-                    <option value="Float32">Float32 (2 Regs)</option>
-                  </select>
+                  <span className="text-xs text-zinc-400 whitespace-nowrap">起始地址:</span>
+                  <input 
+                    type="number" 
+                    min="0"
+                    max="65535"
+                    value={startAddress}
+                    onChange={(e) => setStartAddress(Math.max(0, parseInt(e.target.value) || 0))}
+                    className="bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/50 w-24"
+                  />
                 </div>
-                {['Int32', 'Uint32', 'Float32'].includes(dataType) && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-zinc-400">字节序:</span>
-                    <select 
-                      value={endianness}
-                      onChange={(e) => setEndianness(e.target.value as Endianness)}
-                      className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
-                    >
-                      <option value="ABCD">Big Endian (ABCD)</option>
-                      <option value="DCBA">Little Endian (DCBA)</option>
-                      <option value="BADC">Mid-Big Endian (BADC)</option>
-                      <option value="CDAB">Mid-Little Endian (CDAB)</option>
-                    </select>
-                  </div>
+                
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-zinc-400 whitespace-nowrap">数据长度:</span>
+                  <input 
+                    type="number" 
+                    min="1"
+                    max="1000"
+                    value={dataLength}
+                    onChange={(e) => setDataLength(Math.min(1000, Math.max(1, parseInt(e.target.value) || 100)))}
+                    className="bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/50 w-24"
+                  />
+                </div>
+
+                {(activeTab === 'holding' || activeTab === 'input') && (
+                  <>
+                    <div className="hidden sm:block h-4 w-px bg-zinc-800 shrink-0" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-zinc-400 whitespace-nowrap">数据类型:</span>
+                      <select 
+                        value={dataType}
+                        onChange={(e) => setDataType(e.target.value as DataType)}
+                        className="bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
+                      >
+                        <option value="Int16">Int16 (1 Reg)</option>
+                        <option value="Uint16">Uint16 (1 Reg)</option>
+                        <option value="Int32">Int32 (2 Regs)</option>
+                        <option value="Uint32">Uint32 (2 Regs)</option>
+                        <option value="Float32">Float32 (2 Regs)</option>
+                      </select>
+                    </div>
+                    {['Int32', 'Uint32', 'Float32'].includes(dataType) && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-zinc-400 whitespace-nowrap">字节序:</span>
+                        <select 
+                          value={endianness}
+                          onChange={(e) => setEndianness(e.target.value as Endianness)}
+                          className="bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/50"
+                        >
+                          <option value="ABCD">Big Endian (ABCD)</option>
+                          <option value="DCBA">Little Endian (DCBA)</option>
+                          <option value="BADC">Mid-Big Endian (BADC)</option>
+                          <option value="CDAB">Mid-Little Endian (CDAB)</option>
+                        </select>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
-            )}
+            </div>
 
             {activeTab === 'holding' || activeTab === 'input' ? (
               <div className="max-h-[600px] overflow-y-auto border border-zinc-800 rounded-xl custom-scrollbar">
@@ -360,6 +416,76 @@ export const DataStoreView = ({ slave, onUpdate }: DataStoreViewProps) => {
           </div>
         </Card>
       </div>
+
+      {/* Batch Fill Modal */}
+      <AnimatePresence>
+        {isBatchModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+            >
+              <div className="flex items-center justify-between p-4 border-b border-zinc-800">
+                <h3 className="text-lg font-bold">批量填充 {tabs.find(t => t.id === activeTab)?.label}</h3>
+                <button onClick={() => setIsBatchModalOpen(false)} className="p-1 hover:bg-zinc-800 rounded-lg transition-colors">
+                  <X size={20} className="text-zinc-500" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm text-zinc-400">起始地址</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="65535"
+                      value={batchStart}
+                      onChange={(e) => setBatchStart(parseInt(e.target.value) || 0)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm text-zinc-400">结束地址</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="65535"
+                      value={batchEnd}
+                      onChange={(e) => setBatchEnd(parseInt(e.target.value) || 0)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm text-zinc-400">目标数值</label>
+                  <input
+                    type="number"
+                    value={batchValue}
+                    onChange={(e) => setBatchValue(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-3 p-4 border-t border-zinc-800 bg-zinc-900/50">
+                <button
+                  onClick={() => setIsBatchModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleBatchSubmit}
+                  className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400 transition-colors"
+                >
+                  确认填充
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };
