@@ -1,0 +1,5 @@
+{
+  "name": "Modbus Slave Simulator",
+  "description": "Professional Modbus slave simulation tool with virtual data store, dynamic logic, and error injection.",
+  "requestFramePermissions": []
+}

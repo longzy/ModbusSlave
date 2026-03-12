@@ -1,0 +1,101 @@
+import express from 'express';
+import { createServer } from 'http';
+import { Server as SocketServer } from 'socket.io';
+import { createServer as createViteServer } from 'vite';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+import { ModbusServer } from './src/server/modbus/ModbusServer';
+import { SimulationEngine } from './src/server/simulation/SimulationEngine';
+import { SocketHandler } from './src/server/socket/SocketHandler';
+import { slaveManager } from './src/server/state/SlaveManager';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+async function startServer() {
+  const app = express();
+  const httpServer = createServer(app);
+  const io = new SocketServer(httpServer, {
+    cors: { origin: "*", methods: ["GET", "POST"] }
+  });
+
+  const PORT = 3000;
+  const MODBUS_PORT = 5020;
+
+  // Initialize Modules
+  const socketHandler = new SocketHandler(io);
+  const broadcast = () => socketHandler.broadcastUpdate();
+
+  const modbusServer = new ModbusServer(broadcast);
+  socketHandler.setModbusServer(modbusServer);
+  
+  const simulationEngine = new SimulationEngine(broadcast);
+  simulationEngine.start();
+
+  // --- REST API for Headless / Automated Testing ---
+  app.use(express.json());
+
+  // Get all slaves data
+  app.get('/api/slaves', (req, res) => {
+    res.json(slaveManager.getAllSlaves());
+  });
+
+  // Get specific slave
+  app.get('/api/slaves/:unitId', (req, res) => {
+    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
+    if (!slave) return res.status(404).json({ error: 'Slave not found' });
+    res.json(slave);
+  });
+
+  // Write to registers
+  app.post('/api/slaves/:unitId/registers', (req, res) => {
+    const { address, value } = req.body;
+    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
+    if (!slave) return res.status(404).json({ error: 'Slave not found' });
+    
+    (slave.holdingRegisters as number[])[address] = value;
+    broadcast();
+    res.json({ success: true });
+  });
+
+  // Write to coils
+  app.post('/api/slaves/:unitId/coils', (req, res) => {
+    const { address, value } = req.body;
+    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
+    if (!slave) return res.status(404).json({ error: 'Slave not found' });
+    
+    (slave.coils as number[])[address] = value ? 1 : 0;
+    broadcast();
+    res.json({ success: true });
+  });
+
+  // Get/Update Config
+  app.get('/api/config', (req, res) => res.json(slaveManager.getConfig()));
+  app.post('/api/config', (req, res) => {
+    slaveManager.updateConfig(req.body);
+    modbusServer.restart();
+    broadcast();
+    res.json({ success: true });
+  });
+
+  // --- Vite Middleware ---
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(path.join(__dirname, 'dist')));
+    app.get('*', (req, res) => {
+      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+    });
+  }
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`Web Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

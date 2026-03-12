@@ -1,0 +1,43 @@
+export type ProtocolType = 'TCP' | 'RTU';
+
+export interface RTUConfig {
+  path: string;
+  baudRate: number;
+  dataBits: 5 | 6 | 7 | 8;
+  stopBits: 1 | 2;
+  parity: 'none' | 'even' | 'mark' | 'odd' | 'space';
+}
+
+export interface GlobalConfig {
+  protocol: ProtocolType;
+  tcpPort: number;
+  rtu: RTUConfig;
+  error: ErrorConfig;
+}
+
+export interface SimulationRule {
+  id: string;
+  type: 'increment' | 'random' | 'sine';
+  address: number;
+  step?: number;
+  min?: number;
+  max?: number;
+  frequency?: number;
+  amplitude?: number;
+  offset?: number;
+}
+
+export interface SlaveData {
+  id: string;
+  unitId: number;
+  name: string;
+  holdingRegisters: number[];
+  coils: number[];
+  simulationRunning: boolean;
+  simulationRules: SimulationRule[];
+}
+
+export interface ErrorConfig {
+  enabled: boolean;
+  errorCode: number;
+}

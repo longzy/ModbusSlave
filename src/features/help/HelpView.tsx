@@ -1,0 +1,175 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard } from 'lucide-react';
+import { Card } from '../../components/ui/Layout';
+
+export const HelpView = () => {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      className="space-y-12 pb-20"
+    >
+      <header>
+        <h2 className="text-3xl font-bold tracking-tight">帮助文档</h2>
+        <p className="text-zinc-500 mt-1">了解如何使用 MODBUS 从站仿真器进行测试与开发。</p>
+      </header>
+
+      {/* Quick Start */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 text-emerald-400">
+          <Zap size={20} />
+          <h3 className="text-xl font-bold">快速开始</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Card title="1. 启动服务" subtitle="默认配置">
+            <p className="text-sm text-zinc-400 mt-2">
+              系统启动后默认开启 Modbus TCP 服务，监听端口 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">5020</code>。
+            </p>
+          </Card>
+          <Card title="2. 连接从站" subtitle="单元 ID">
+            <p className="text-sm text-zinc-400 mt-2">
+              默认从站 ID 为 <code className="text-emerald-500 bg-emerald-500/10 px-1 rounded">1</code>。您可以在侧边栏添加更多虚拟设备。
+            </p>
+          </Card>
+          <Card title="3. 交互测试" subtitle="读写操作">
+            <p className="text-sm text-zinc-400 mt-2">
+              使用任何 Modbus 主站工具（如 Modscan 或自定义脚本）进行寄存器读写。
+            </p>
+          </Card>
+        </div>
+      </section>
+
+      {/* UI Features */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-2 text-emerald-400">
+          <LayoutDashboard size={20} />
+          <h3 className="text-xl font-bold">功能模块说明</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="space-y-4">
+            <div className="flex gap-4 p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+              <div className="p-3 bg-blue-500/10 text-blue-400 rounded-xl h-fit">
+                <Database size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold">数据存储 (Data Store)</h4>
+                <p className="text-sm text-zinc-500 mt-1">
+                  手动查看和修改保持寄存器 (Holding Registers) 和线圈 (Coils) 的值。点击数值即可直接编辑。
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-4 p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+              <div className="p-3 bg-purple-500/10 text-purple-400 rounded-xl h-fit">
+                <Zap size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold">动态仿真 (Simulation)</h4>
+                <div className="text-sm text-zinc-500 mt-1">
+                  为寄存器配置自动化规则：
+                  <ul className="list-disc list-inside mt-2 space-y-1 opacity-80">
+                    <li>正弦波：模拟周期性波动的传感器数据。</li>
+                    <li>随机范围：模拟带有噪声的实时数据。</li>
+                    <li>自动递增：模拟计数器或累加器。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div className="flex gap-4 p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+              <div className="p-3 bg-orange-500/10 text-orange-400 rounded-xl h-fit">
+                <Terminal size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold">系统日志 (Logs)</h4>
+                <p className="text-sm text-zinc-500 mt-1">
+                  实时监控所有 Modbus 报文交互。支持查看功能码、地址、长度以及原始数据包。
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-4 p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+              <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl h-fit">
+                <Cpu size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold">系统设置 (Settings)</h4>
+                <p className="text-sm text-zinc-500 mt-1">
+                  切换 TCP/RTU 模式，配置端口、波特率。支持“错误仿真”模式，用于测试主站的异常处理能力。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Headless Mode */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-2 text-emerald-400">
+          <Terminal size={20} />
+          <h3 className="text-xl font-bold">Headless (无界面) 模式</h3>
+        </div>
+        <div className="bg-black border border-zinc-800 rounded-3xl overflow-hidden">
+          <div className="p-8 border-b border-zinc-800">
+            <p className="text-zinc-400 leading-relaxed">
+              仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
+            </p>
+          </div>
+          <div className="p-8 space-y-8">
+            <div>
+              <h4 className="text-sm font-bold text-zinc-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <Code2 size={14} /> 核心 API 接口
+              </h4>
+              <div className="space-y-3">
+                {[
+                  { method: 'GET', path: '/api/slaves', desc: '获取所有从站当前数据状态' },
+                  { method: 'POST', path: '/api/slaves/:id/registers', desc: '写入指定从站的寄存器', payload: '{ "address": 0, "value": 100 }' },
+                  { method: 'POST', path: '/api/slaves/:id/coils', desc: '写入指定从站的线圈', payload: '{ "address": 0, "value": true }' },
+                  { method: 'POST', path: '/api/config', desc: '更新全局通讯配置' },
+                ].map((api, i) => (
+                  <div key={i} className="flex flex-col md:flex-row md:items-center gap-4 p-4 bg-zinc-900 rounded-xl border border-zinc-800/50">
+                    <span className={`text-[10px] font-black px-2 py-1 rounded w-fit ${api.method === 'GET' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                      {api.method}
+                    </span>
+                    <code className="text-sm font-mono text-zinc-300">{api.path}</code>
+                    <span className="text-xs text-zinc-500 md:ml-auto">{api.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold text-zinc-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <Terminal size={14} /> 自动化测试示例 (Python)
+              </h4>
+              <pre className="bg-zinc-950 p-6 rounded-2xl border border-zinc-800 font-mono text-xs leading-relaxed overflow-x-auto text-emerald-500/80">
+{`import requests
+
+# 1. 预设仿真器状态
+requests.post("http://localhost:3000/api/slaves/1/registers", json={
+    "address": 10,
+    "value": 500
+})
+
+# 2. 此时使用 Modbus 客户端读取地址 10，将获得 500
+# 3. 也可以通过 API 验证测试结果
+status = requests.get("http://localhost:3000/api/slaves/1").json()
+print(f"当前寄存器值: {status['holdingRegisters'][10]}")`}
+              </pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer Note */}
+      <footer className="pt-12 border-t border-zinc-900 flex items-center justify-between text-zinc-600">
+        <div className="flex items-center gap-2">
+          <BookOpen size={16} />
+          <span className="text-xs">MODBUS Slave Emulator Documentation v1.0</span>
+        </div>
+        <span className="text-[10px] uppercase tracking-widest">Built for Engineers</span>
+      </footer>
+    </motion.div>
+  );
+};

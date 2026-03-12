@@ -1,0 +1,158 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import { ShieldAlert, Info, Cpu, Network } from 'lucide-react';
+import { Card } from '../../components/ui/Layout';
+import { GlobalConfig, ProtocolType, RTUConfig } from '../../types/modbus';
+
+interface SettingsViewProps {
+  config: GlobalConfig;
+  onUpdateConfig: (config: Partial<GlobalConfig>) => void;
+}
+
+export const SettingsView = ({ config, onUpdateConfig }: SettingsViewProps) => {
+  const handleProtocolChange = (protocol: ProtocolType) => {
+    onUpdateConfig({ protocol });
+  };
+
+  const handleRtuChange = (rtuUpdate: Partial<RTUConfig>) => {
+    onUpdateConfig({ rtu: { ...config.rtu, ...rtuUpdate } });
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      className="space-y-8"
+    >
+      <header>
+        <h2 className="text-3xl font-bold tracking-tight">系统设置</h2>
+        <p className="text-zinc-500 mt-1">Modbus 网关的全局配置。</p>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <Card title="通讯协议" subtitle="选择运行模式">
+          <div className="grid grid-cols-2 gap-4">
+            <button
+              onClick={() => handleProtocolChange('TCP')}
+              className={`flex flex-col items-center gap-3 p-6 rounded-2xl border transition-all ${
+                config.protocol === 'TCP'
+                  ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+              }`}
+            >
+              <Network size={32} />
+              <span className="font-bold">Modbus TCP</span>
+            </button>
+            <button
+              onClick={() => handleProtocolChange('RTU')}
+              className={`flex flex-col items-center gap-3 p-6 rounded-2xl border transition-all ${
+                config.protocol === 'RTU'
+                  ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+              }`}
+            >
+              <Cpu size={32} />
+              <span className="font-bold">Modbus RTU</span>
+            </button>
+          </div>
+        </Card>
+
+        {config.protocol === 'TCP' ? (
+          <Card title="TCP 配置" subtitle="网络参数">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">监听端口</label>
+                <input 
+                  type="number"
+                  value={config.tcpPort ?? 5020}
+                  onChange={(e) => onUpdateConfig({ tcpPort: parseInt(e.target.value) || 0 })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                />
+                <p className="text-[10px] text-zinc-600 mt-2 flex items-center gap-1">
+                  <Info size={10} />
+                  默认端口为 5020。
+                </p>
+              </div>
+            </div>
+          </Card>
+        ) : (
+          <Card title="RTU 配置" subtitle="串口参数">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">串口路径</label>
+                <input 
+                  type="text"
+                  value={config.rtu.path ?? ''}
+                  onChange={(e) => handleRtuChange({ path: e.target.value })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  placeholder="/dev/ttyUSB0"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">波特率</label>
+                <select 
+                  value={config.rtu.baudRate}
+                  onChange={(e) => handleRtuChange({ baudRate: parseInt(e.target.value) })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                >
+                  {[2400, 4800, 9600, 19200, 38400, 57600, 115200].map(b => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">校验位</label>
+                <select 
+                  value={config.rtu.parity}
+                  onChange={(e) => handleRtuChange({ parity: e.target.value as any })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="none">None</option>
+                  <option value="even">Even</option>
+                  <option value="odd">Odd</option>
+                </select>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        <Card title="错误仿真" subtitle="负面测试 (全局生效)">
+          <div className="space-y-6">
+            <div className="flex items-center justify-between p-4 bg-red-500/5 border border-red-500/10 rounded-xl">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${config.error.enabled ? 'bg-red-500 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
+                  <ShieldAlert size={20} />
+                </div>
+                <div>
+                  <p className="font-bold text-sm">强制异常响应</p>
+                  <p className="text-xs text-zinc-500">对所有读取请求返回错误码</p>
+                </div>
+              </div>
+              <button
+                onClick={() => onUpdateConfig({ error: { ...config.error, enabled: !config.error.enabled } })}
+                className={`w-12 h-6 rounded-full transition-all relative ${config.error.enabled ? 'bg-red-500' : 'bg-zinc-700'}`}
+              >
+                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${config.error.enabled ? 'right-1' : 'left-1'}`} />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">异常代码</label>
+              <select 
+                value={config.error.errorCode}
+                onChange={(e) => onUpdateConfig({ error: { ...config.error, errorCode: parseInt(e.target.value) } })}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50"
+              >
+                <option value={0x01}>0x01 - 非法功能 (Illegal Function)</option>
+                <option value={0x02}>0x02 - 非法数据地址 (Illegal Data Address)</option>
+                <option value={0x03}>0x03 - 非法数据值 (Illegal Data Value)</option>
+                <option value={0x04}>0x04 - 从站设备故障 (Slave Device Failure)</option>
+              </select>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </motion.div>
+  );
+};

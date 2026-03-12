@@ -1,0 +1,175 @@
+import React, { useState, useMemo } from 'react';
+import { motion } from 'motion/react';
+import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+
+// Hooks
+import { useModbusSocket } from './hooks/useModbusSocket';
+
+// Components
+import { SidebarItem } from './components/ui/Layout';
+import { SlaveSelector } from './features/slaves/SlaveSelector';
+import { DashboardView } from './features/dashboard/DashboardView';
+import { DataStoreView } from './features/datastore/DataStoreView';
+import { SimulationView } from './features/simulation/SimulationView';
+import { SettingsView } from './features/settings/SettingsView';
+import { LogsView } from './features/logs/LogsView';
+import { HelpView } from './features/help/HelpView';
+
+export default function App() {
+  const { socket, slaves, config, errorConfig, logs } = useModbusSocket();
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedUnitId, setSelectedUnitId] = useState(1);
+  
+  // Add Slave Modal State
+  const [isAddingSlave, setIsAddingSlave] = useState(false);
+  const [newSlaveUnitId, setNewSlaveUnitId] = useState(2);
+  const [newSlaveName, setNewSlaveName] = useState('');
+
+  const activeSlave = useMemo(() => 
+    slaves.find(s => s.unitId === selectedUnitId) || slaves[0]
+  , [slaves, selectedUnitId]);
+
+  if (!activeSlave) return <div className="min-h-screen bg-black flex items-center justify-center text-zinc-500">正在初始化系统...</div>;
+
+  const handleAddSlave = () => {
+    socket?.emit('add-slave', { unitId: newSlaveUnitId, name: newSlaveName || `从站 ${newSlaveUnitId}` });
+    setIsAddingSlave(false);
+    setNewSlaveName('');
+    setNewSlaveUnitId(prev => prev + 1);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#050505] text-zinc-200 font-sans selection:bg-emerald-500/30">
+      {/* Sidebar */}
+      <aside className="fixed left-0 top-0 bottom-0 w-72 bg-black border-r border-zinc-900 p-6 flex flex-col gap-8 z-20">
+        <div className="flex items-center gap-3 px-2">
+          <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <Zap className="text-black fill-black" size={24} />
+          </div>
+          <div>
+            <h1 className="font-black text-xl tracking-tighter leading-none">MODBUS</h1>
+            <p className="text-[10px] font-bold text-zinc-500 tracking-[0.2em] mt-1">从站仿真器</p>
+          </div>
+        </div>
+
+        <nav className="space-y-1">
+          <SidebarItem icon={LayoutDashboard} label="仪表盘" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
+          <SidebarItem icon={Database} label="数据存储" active={activeTab === 'datastore'} onClick={() => setActiveTab('datastore')} />
+          <SidebarItem icon={Zap} label="动态仿真" active={activeTab === 'simulation'} onClick={() => setActiveTab('simulation')} />
+          <SidebarItem icon={History} label="系统日志" active={activeTab === 'logs'} onClick={() => setActiveTab('logs')} />
+          <SidebarItem icon={Settings} label="系统设置" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
+          <SidebarItem icon={BookOpen} label="使用帮助" active={activeTab === 'help'} onClick={() => setActiveTab('help')} />
+        </nav>
+
+        <div className="mt-auto pt-8 border-t border-zinc-900">
+          <SlaveSelector 
+            slaves={slaves} 
+            selectedUnitId={selectedUnitId}
+            onSelect={setSelectedUnitId}
+            onAdd={() => setIsAddingSlave(true)}
+            onRemove={(id) => socket?.emit('remove-slave', id)}
+          />
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="pl-72 min-h-screen">
+        <div className="max-w-6xl mx-auto p-12">
+          <AnimatePresence mode="wait">
+            {activeTab === 'dashboard' && (
+              <div key="dashboard">
+                <DashboardView slave={activeSlave} />
+              </div>
+            )}
+            {activeTab === 'datastore' && (
+              <div key="datastore">
+                <DataStoreView 
+                  slave={activeSlave} 
+                  onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
+                />
+              </div>
+            )}
+            {activeTab === 'simulation' && (
+              <div key="simulation">
+                <SimulationView 
+                  slave={activeSlave} 
+                  onToggle={(running) => socket?.emit('toggle-simulation', { unitId: selectedUnitId, running })}
+                  onUpdateRules={(rules) => socket?.emit('update-rules', { unitId: selectedUnitId, rules })}
+                />
+              </div>
+            )}
+            {activeTab === 'logs' && (
+              <div key="logs" className="h-[calc(100vh-12rem)]">
+                <LogsView logs={logs} />
+              </div>
+            )}
+            {activeTab === 'settings' && config && (
+              <div key="settings">
+                <SettingsView 
+                  config={config} 
+                  onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
+                />
+              </div>
+            )}
+            {activeTab === 'help' && (
+              <div key="help">
+                <HelpView />
+              </div>
+            )}
+          </AnimatePresence>
+        </div>
+      </main>
+
+      {/* Add Slave Modal */}
+      <AnimatePresence>
+        {isAddingSlave && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setIsAddingSlave(false)}
+            />
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              className="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-bold">添加新从站</h3>
+                <button onClick={() => setIsAddingSlave(false)} className="text-zinc-500 hover:text-white">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">单元 ID (1-247)</label>
+                  <input 
+                    type="number" min="1" max="247"
+                    value={newSlaveUnitId}
+                    onChange={(e) => setNewSlaveUnitId(parseInt(e.target.value))}
+                    className="w-full bg-black border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">设备名称</label>
+                  <input 
+                    type="text" placeholder="例如：温度传感器"
+                    value={newSlaveName}
+                    onChange={(e) => setNewSlaveName(e.target.value)}
+                    className="w-full bg-black border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+                <button 
+                  onClick={handleAddSlave}
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-4 rounded-xl transition-all mt-4"
+                >
+                  创建从站
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
