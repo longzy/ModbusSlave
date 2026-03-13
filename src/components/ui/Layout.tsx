@@ -1,4 +1,5 @@
 import React from 'react';
+import { NavLink } from 'react-router-dom';
 
 export const Card = ({ children, title, subtitle, action }: any) => (
   <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
@@ -15,16 +16,16 @@ export const Card = ({ children, title, subtitle, action }: any) => (
   </div>
 );
 
-export const SidebarItem = ({ icon: Icon, label, active, onClick }: any) => (
-  <button
-    onClick={onClick}
-    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-      active 
+export const SidebarItem = ({ icon: Icon, label, to }: any) => (
+  <NavLink
+    to={to}
+    className={({ isActive }) => `w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+      isActive 
         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-        : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+        : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200 border border-transparent'
     }`}
   >
     <Icon size={20} />
     <span className="font-medium">{label}</span>
-  </button>
+  </NavLink>
 );

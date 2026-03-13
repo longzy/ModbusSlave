@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 // Hooks
 import { useModbusSocket } from './hooks/useModbusSocket';
@@ -17,10 +18,10 @@ import { LogsView } from './features/logs/LogsView';
 import { HelpView } from './features/help/HelpView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
-export default function App() {
+function AppContent() {
   const { socket, slaves, config, errorConfig, logs } = useModbusSocket();
-  const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedUnitId, setSelectedUnitId] = useState(1);
+  const location = useLocation();
   
   // Add Slave Modal State
   const [isAddingSlave, setIsAddingSlave] = useState(false);
@@ -55,13 +56,13 @@ export default function App() {
         </div>
 
         <nav className="space-y-1">
-          <SidebarItem icon={LayoutDashboard} label="仪表盘" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
-          <SidebarItem icon={Database} label="数据存储" active={activeTab === 'datastore'} onClick={() => setActiveTab('datastore')} />
-          <SidebarItem icon={Zap} label="动态仿真" active={activeTab === 'simulation'} onClick={() => setActiveTab('simulation')} />
-          <SidebarItem icon={History} label="系统日志" active={activeTab === 'logs'} onClick={() => setActiveTab('logs')} />
-          <SidebarItem icon={Terminal} label="API 控制台" active={activeTab === 'api-console'} onClick={() => setActiveTab('api-console')} />
-          <SidebarItem icon={Settings} label="系统设置" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
-          <SidebarItem icon={BookOpen} label="使用帮助" active={activeTab === 'help'} onClick={() => setActiveTab('help')} />
+          <SidebarItem icon={LayoutDashboard} label="仪表盘" to="/dashboard" />
+          <SidebarItem icon={Database} label="数据存储" to="/datastore" />
+          <SidebarItem icon={Zap} label="动态仿真" to="/simulation" />
+          <SidebarItem icon={History} label="系统日志" to="/logs" />
+          <SidebarItem icon={Terminal} label="API 控制台" to="/api-console" />
+          <SidebarItem icon={Settings} label="系统设置" to="/settings" />
+          <SidebarItem icon={BookOpen} label="使用帮助" to="/help" />
         </nav>
 
         <div className="mt-auto pt-8 border-t border-zinc-900">
@@ -79,54 +80,60 @@ export default function App() {
       <main className="pl-72 min-h-screen">
         <div className="max-w-6xl mx-auto p-12">
           <AnimatePresence mode="wait">
-            {activeTab === 'dashboard' && (
-              <div key="dashboard">
-                <DashboardView slave={activeSlave} />
-              </div>
-            )}
-            {activeTab === 'datastore' && (
-              <div key="datastore">
-                <DataStoreView 
-                  slave={activeSlave} 
-                  onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
-                  onBatchUpdate={(type, startAddress, endAddress, value) => socket?.emit('batch-update-registers', { unitId: selectedUnitId, type, startAddress, endAddress, value })}
-                />
-              </div>
-            )}
-            {activeTab === 'simulation' && (
-              <div key="simulation">
-                <SimulationView 
-                  slave={activeSlave} 
-                  onToggle={(running) => socket?.emit('toggle-simulation', { unitId: selectedUnitId, running })}
-                  onUpdateRules={(rules) => socket?.emit('update-rules', { unitId: selectedUnitId, rules })}
-                />
-              </div>
-            )}
-            {activeTab === 'logs' && (
-              <div key="logs" className="h-[calc(100vh-12rem)]">
-                <LogsView logs={logs} />
-              </div>
-            )}
-            {activeTab === 'settings' && config && (
-              <div key="settings">
-                <SettingsView 
-                  config={config} 
-                  slaves={slaves}
-                  onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
-                  onImportConfig={(fullConfig) => socket?.emit('import-config', fullConfig)}
-                />
-              </div>
-            )}
-            {activeTab === 'api-console' && (
-              <div key="api-console">
-                <ApiConsoleView />
-              </div>
-            )}
-            {activeTab === 'help' && (
-              <div key="help">
-                <HelpView />
-              </div>
-            )}
+            <Routes location={location}>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <DashboardView slave={activeSlave} />
+                </motion.div>
+              } />
+              <Route path="/datastore" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <DataStoreView 
+                    slave={activeSlave} 
+                    onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
+                    onBatchUpdate={(type, startAddress, endAddress, value) => socket?.emit('batch-update-registers', { unitId: selectedUnitId, type, startAddress, endAddress, value })}
+                  />
+                </motion.div>
+              } />
+              <Route path="/simulation" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <SimulationView 
+                    slave={activeSlave} 
+                    onToggle={(running) => socket?.emit('toggle-simulation', { unitId: selectedUnitId, running })}
+                    onUpdateRules={(rules) => socket?.emit('update-rules', { unitId: selectedUnitId, rules })}
+                  />
+                </motion.div>
+              } />
+              <Route path="/logs" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="h-[calc(100vh-12rem)]">
+                  <LogsView logs={logs} />
+                </motion.div>
+              } />
+              <Route path="/settings" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  {config && (
+                    <SettingsView 
+                      config={config} 
+                      slaves={slaves}
+                      onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
+                      onImportConfig={(fullConfig) => socket?.emit('import-config', fullConfig)}
+                    />
+                  )}
+                </motion.div>
+              } />
+              <Route path="/api-console" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <ApiConsoleView />
+                </motion.div>
+              } />
+              <Route path="/help" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <HelpView />
+                </motion.div>
+              } />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
           </AnimatePresence>
         </div>
       </main>
@@ -181,5 +188,13 @@ export default function App() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
