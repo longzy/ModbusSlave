@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard, ChevronRight, History } from 'lucide-react';
+import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard, ChevronRight, History, Activity, Monitor, MousePointer2 } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 
 export const HelpView = () => {
@@ -9,6 +9,7 @@ export const HelpView = () => {
   const sections = [
     { id: 'quick-start', label: '快速开始', icon: Zap },
     { id: 'features', label: '功能模块', icon: LayoutDashboard },
+    { id: 'monitoring', label: '监控与视图', icon: Activity },
     { id: 'scripting', label: '脚本化仿真 (高级)', icon: Code2 },
     { id: 'rtu-mode', label: 'RTU 模式', icon: Network },
     { id: 'headless', label: 'Headless 模式', icon: Terminal },
@@ -99,9 +100,12 @@ export const HelpView = () => {
                       提供直观的表格和网格视图，用于查看和修改四种标准 Modbus 数据类型：保持寄存器、输入寄存器、线圈和离散输入。
                     </p>
                     <ul className="mt-3 space-y-1 text-sm text-zinc-500 list-disc list-inside">
-                      <li>支持多种数据类型解析（Int16, Float32 等）</li>
-                      <li>支持批量填充连续地址的数据</li>
-                      <li>点击数值即可直接编辑</li>
+                      <li><strong>多类型解析</strong>：支持 Int16, Uint16, Int32, Uint32, Float32 解析。</li>
+                      <li><strong>字节序切换</strong>：支持 ABCD, DCBA, BADC, CDAB 四种字节序配置。</li>
+                      <li><strong>实时趋势图</strong>：点击地址右侧的图表图标，可开启 20 个采样点的实时趋势监控。</li>
+                      <li><strong>快照管理</strong>：支持保存当前所有寄存器状态为“快照”，并可一键恢复。</li>
+                      <li><strong>批量操作</strong>：支持指定地址范围的批量填充（固定值、线性增长或随机）。</li>
+                      <li><strong>导入导出</strong>：支持 JSON 配置导出及 CSV 标签/数据导入。</li>
                     </ul>
                   </div>
                 </div>
@@ -119,6 +123,7 @@ export const HelpView = () => {
                       <li><strong>正弦波</strong>：模拟周期性波动的传感器数据（如温度、压力）。</li>
                       <li><strong>随机范围</strong>：模拟带有噪声的实时数据。</li>
                       <li><strong>自动递增</strong>：模拟计数器或累加器。</li>
+                      <li><strong>异常注入</strong>：模拟通讯异常（如非法功能码、非法地址等），可配置触发概率。</li>
                       <li><strong>脚本逻辑</strong>：编写 JavaScript 代码实现复杂的联动逻辑。</li>
                     </ul>
                   </div>
@@ -133,6 +138,63 @@ export const HelpView = () => {
                     <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
                       实时监控所有 Modbus 报文交互。支持查看功能码、地址、长度以及原始数据包（Hex 格式），是排查通讯问题的利器。
                     </p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeSection === 'monitoring' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+              <h3 className="text-2xl font-bold text-emerald-400 flex items-center gap-2 mb-6">
+                <Monitor size={24} /> 实时监控与视图管理
+              </h3>
+
+              <div className="grid grid-cols-1 gap-6">
+                <div className="flex gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <div className="p-4 bg-emerald-500/10 text-emerald-400 rounded-xl h-fit shrink-0">
+                    <Activity size={28} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-zinc-200">全局通信看板 (Top Header)</h4>
+                    <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
+                      位于页面顶部的状态栏提供全天候的通信质量监控，帮助您实时评估仿真系统的运行负载。
+                    </p>
+                    <div className="grid grid-cols-2 gap-4 mt-4">
+                      <div className="bg-black/40 p-3 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] font-black text-zinc-500 uppercase block mb-1">连接数</span>
+                        <p className="text-xs text-zinc-400">当前已建立 TCP 连接的 Modbus 主站数量。</p>
+                      </div>
+                      <div className="bg-black/40 p-3 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] font-black text-zinc-500 uppercase block mb-1">吞吐量</span>
+                        <p className="text-xs text-zinc-400">系统每秒处理的 Modbus 请求总数 (REQ/S)。</p>
+                      </div>
+                      <div className="bg-black/40 p-3 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] font-black text-zinc-500 uppercase block mb-1">延迟</span>
+                        <p className="text-xs text-zinc-400">请求从接收到响应的平均处理时间 (MS)。</p>
+                      </div>
+                      <div className="bg-black/40 p-3 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] font-black text-zinc-500 uppercase block mb-1">异常</span>
+                        <p className="text-xs text-zinc-400">出现 Modbus 异常响应码（如 0x01, 0x02）的占比。</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <div className="p-4 bg-blue-500/10 text-blue-400 rounded-xl h-fit shrink-0">
+                    <MousePointer2 size={28} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-zinc-200">视图状态记忆 (View Persistence)</h4>
+                    <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
+                      为了提升多从站操作的连贯性，系统为每个从站独立维护其视图状态。
+                    </p>
+                    <ul className="mt-3 space-y-1 text-sm text-zinc-500 list-disc list-inside">
+                      <li><strong>独立标签页</strong>：切换从站时，会自动恢复该从站上次查看的数据类型（如：线圈）。</li>
+                      <li><strong>地址范围</strong>：系统会记住每个从站您最关注的起始地址和显示长度。</li>
+                      <li><strong>解析配置</strong>：每个从站的端序（Endian）和数据类型解析设置均被独立保存。</li>
+                    </ul>
                   </div>
                 </div>
               </div>
