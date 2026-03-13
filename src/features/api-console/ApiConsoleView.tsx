@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Terminal, Play, Code2 } from 'lucide-react';
+import { Terminal, Play, Code2, Copy, Check } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
+import ReactJson from 'react-json-view';
 
 export const ApiConsoleView = () => {
   const [method, setMethod] = useState('GET');
@@ -9,6 +10,7 @@ export const ApiConsoleView = () => {
   const [body, setBody] = useState('{\n  "address": 0,\n  "value": 100\n}');
   const [response, setResponse] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const handleTest = async () => {
     setLoading(true);
@@ -34,6 +36,14 @@ export const ApiConsoleView = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    if (response?.data) {
+      navigator.clipboard.writeText(JSON.stringify(response.data, null, 2));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -144,17 +154,34 @@ export const ApiConsoleView = () => {
               <Terminal size={16} />
               响应结果 (Response)
             </span>
-            {response && (
-              <span className={`text-xs font-bold px-3 py-1 rounded-full ${response.status === 200 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
-                STATUS: {response.status}
-              </span>
-            )}
+            <div className="flex items-center gap-3">
+              {response && (
+                <button 
+                  onClick={copyToClipboard}
+                  className="text-zinc-500 hover:text-emerald-400 transition-colors"
+                  title="复制 JSON"
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                </button>
+              )}
+              {response && (
+                <span className={`text-xs font-bold px-3 py-1 rounded-full ${response.status === 200 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                  STATUS: {response.status}
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex-1 p-6 overflow-auto custom-scrollbar">
             {response ? (
-              <pre className="text-sm font-mono text-zinc-300 leading-relaxed">
-                {JSON.stringify(response.data, null, 2)}
-              </pre>
+              <ReactJson 
+                src={response.data} 
+                theme="monokai" 
+                collapsed={false}
+                enableClipboard={false}
+                displayDataTypes={false}
+                displayObjectSize={false}
+                style={{ backgroundColor: 'transparent' }}
+              />
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-zinc-700 gap-4">
                 <Terminal size={48} opacity={0.2} />
