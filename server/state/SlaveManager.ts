@@ -1,6 +1,10 @@
 import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../src/types/modbus';
+import fs from 'fs';
+import path from 'path';
 
-// Force Git to recognize this file
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_FILE = path.join(DATA_DIR, 'modbus_state.json');
+
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
   private config: GlobalConfig = {
@@ -17,8 +21,53 @@ export class SlaveManager {
     stress: { enabled: false, jitterMin: 0, jitterMax: 500, disconnectChance: 0 }
   };
 
+  private saveTimeout: NodeJS.Timeout | null = null;
+
   constructor() {
-    this.createSlave(1, "默认从站");
+    this.ensureDataDir();
+    this.load();
+    if (this.slaves.size === 0) {
+      this.createSlave(1, "默认从站");
+    }
+  }
+
+  private ensureDataDir() {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+  }
+
+  private load() {
+    try {
+      if (fs.existsSync(DATA_FILE)) {
+        const data = fs.readFileSync(DATA_FILE, 'utf-8');
+        const parsed = JSON.parse(data);
+        if (parsed.global) this.config = parsed.global;
+        if (parsed.slaves) {
+          this.slaves.clear();
+          parsed.slaves.forEach((slave: SlaveData) => {
+            this.slaves.set(slave.unitId, slave);
+          });
+        }
+        console.log(`[SlaveManager] 成功从 ${DATA_FILE} 加载状态`);
+      }
+    } catch (error) {
+      console.error('[SlaveManager] 加载持久化数据失败:', error);
+    }
+  }
+
+  public save() {
+    // 使用防抖避免频繁写入
+    if (this.saveTimeout) clearTimeout(this.saveTimeout);
+    this.saveTimeout = setTimeout(() => {
+      try {
+        const data = JSON.stringify(this.getFullConfig(), null, 2);
+        fs.writeFileSync(DATA_FILE, data, 'utf-8');
+        // console.log(`[SlaveManager] 状态已保存至 ${DATA_FILE}`);
+      } catch (error) {
+        console.error('[SlaveManager] 保存持久化数据失败:', error);
+      }
+    }, 1000); // 1秒防抖
   }
 
   public getFullConfig(): FullConfig {
@@ -39,6 +88,7 @@ export class SlaveManager {
         this.slaves.set(slave.unitId, slave);
       });
     }
+    this.save();
   }
 
   public createSlave(unitId: number, name: string): SlaveData {
@@ -61,11 +111,65 @@ export class SlaveManager {
       ]
     };
     this.slaves.set(unitId, slave);
+    this.save();
     return slave;
   }
 
   public removeSlave(unitId: number) {
     this.slaves.delete(unitId);
+    this.save();
+  }
+
+  public updateRegister(unitId: number, type: string, address: number, value: number) {
+    const slave = this.slaves.get(unitId);
+    if (!slave) return;
+
+    if (type === 'holding') {
+      (slave.holdingRegisters as number[])[address] = value;
+    } else if (type === 'input') {
+      (slave.inputRegisters as number[])[address] = value;
+    } else if (type === 'coil') {
+      (slave.coils as number[])[address] = value ? 1 : 0;
+    } else if (type === 'discrete') {
+      (slave.discreteInputs as number[])[address] = value ? 1 : 0;
+    }
+    this.save();
+  }
+
+  public batchUpdateRegisters(unitId: number, type: string, startAddress: number, endAddress: number, value: number) {
+    const slave = this.slaves.get(unitId);
+    if (!slave) return;
+
+    let targetArray: number[];
+    if (type === 'holding') targetArray = slave.holdingRegisters as number[];
+    else if (type === 'input') targetArray = slave.inputRegisters as number[];
+    else if (type === 'coil') targetArray = slave.coils as number[];
+    else if (type === 'discrete') targetArray = slave.discreteInputs as number[];
+    else return;
+
+    const val = (type === 'coil' || type === 'discrete') ? (value ? 1 : 0) : value;
+    for (let i = startAddress; i <= endAddress; i++) {
+      if (i >= 0 && i < targetArray.length) {
+        targetArray[i] = val;
+      }
+    }
+    this.save();
+  }
+
+  public toggleSimulation(unitId: number, running: boolean) {
+    const slave = this.slaves.get(unitId);
+    if (slave) {
+      slave.simulationRunning = running;
+      this.save();
+    }
+  }
+
+  public updateRules(unitId: number, rules: any[]) {
+    const slave = this.slaves.get(unitId);
+    if (slave) {
+      slave.simulationRules = rules;
+      this.save();
+    }
   }
 
   public getSlave(unitId: number) {
@@ -92,6 +196,7 @@ export class SlaveManager {
     }
     if (newConfig.protocol) this.config.protocol = newConfig.protocol;
     if (newConfig.tcpPort) this.config.tcpPort = newConfig.tcpPort;
+    this.save();
   }
 
   // Legacy support for existing code
@@ -101,10 +206,12 @@ export class SlaveManager {
 
   public updateErrorConfig(config: Partial<ErrorConfig>) {
     Object.assign(this.config.error, config);
+    this.save();
   }
 
   public updateStressConfig(config: any) {
     Object.assign(this.config.stress, config);
+    this.save();
   }
 }
 

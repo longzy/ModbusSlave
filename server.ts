@@ -51,20 +51,14 @@ async function startServer() {
   // Write to registers
   app.post('/api/slaves/:unitId/registers', (req, res) => {
     const { address, value } = req.body;
-    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
-    if (!slave) return res.status(404).json({ error: 'Slave not found' });
-    
-    (slave.holdingRegisters as number[])[address] = value;
+    slaveManager.updateRegister(parseInt(req.params.unitId), 'holding', address, value);
     broadcast();
     res.json({ success: true });
   });
 
   app.post('/api/slaves/:unitId/input-registers', (req, res) => {
     const { address, value } = req.body;
-    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
-    if (!slave) return res.status(404).json({ error: 'Slave not found' });
-    
-    (slave.inputRegisters as number[])[address] = value;
+    slaveManager.updateRegister(parseInt(req.params.unitId), 'input', address, value);
     broadcast();
     res.json({ success: true });
   });
@@ -72,20 +66,14 @@ async function startServer() {
   // Write to coils
   app.post('/api/slaves/:unitId/coils', (req, res) => {
     const { address, value } = req.body;
-    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
-    if (!slave) return res.status(404).json({ error: 'Slave not found' });
-    
-    (slave.coils as number[])[address] = value ? 1 : 0;
+    slaveManager.updateRegister(parseInt(req.params.unitId), 'coil', address, value);
     broadcast();
     res.json({ success: true });
   });
 
   app.post('/api/slaves/:unitId/discrete-inputs', (req, res) => {
     const { address, value } = req.body;
-    const slave = slaveManager.getSlave(parseInt(req.params.unitId));
-    if (!slave) return res.status(404).json({ error: 'Slave not found' });
-    
-    (slave.discreteInputs as number[])[address] = value ? 1 : 0;
+    slaveManager.updateRegister(parseInt(req.params.unitId), 'discrete', address, value);
     broadcast();
     res.json({ success: true });
   });

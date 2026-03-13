@@ -57,6 +57,7 @@ export class SimulationEngine {
       });
       if (changed) {
         this.onUpdate();
+        slaveManager.save();
       }
     }, 1000);
   }
