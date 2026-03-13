@@ -136,36 +136,6 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
           <h2 className="text-3xl font-bold tracking-tight truncate">数据存储: {slave.name}</h2>
           <p className="text-zinc-500 mt-1 truncate">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
         </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-          <button
-            onClick={() => setIsBatchModalOpen(true)}
-            className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-sm font-medium transition-all whitespace-nowrap"
-          >
-            <CopyPlus size={16} />
-            批量填充
-          </button>
-          <button
-            onClick={() => setFilterSimulated(!filterSimulated)}
-            className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg border transition-all text-sm font-medium whitespace-nowrap ${
-              filterSimulated 
-                ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' 
-                : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
-            }`}
-          >
-            <Filter size={16} />
-            仅显示仿真
-          </button>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
-            <input
-              type="text"
-              placeholder="搜索地址或数值..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full"
-            />
-          </div>
-        </div>
       </header>
 
       <AnimatePresence>
@@ -247,6 +217,38 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
         <Card 
           title={tabs.find(t => t.id === activeTab)?.label || ''} 
           subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
+          action={
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setIsBatchModalOpen(true)}
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-sm font-medium transition-all whitespace-nowrap"
+              >
+                <CopyPlus size={16} />
+                批量填充
+              </button>
+              <button
+                onClick={() => setFilterSimulated(!filterSimulated)}
+                className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg border transition-all text-sm font-medium whitespace-nowrap ${
+                  filterSimulated 
+                    ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' 
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                }`}
+              >
+                <Filter size={16} />
+                仅显示仿真
+              </button>
+              <div className="relative w-64 hidden sm:block">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
+                <input
+                  type="text"
+                  placeholder="搜索地址或数值..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="bg-zinc-900 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full"
+                />
+              </div>
+            </div>
+          }
         >
           <div className="space-y-4">
             {/* View Range & Register Settings Bar */}
