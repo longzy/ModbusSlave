@@ -10,10 +10,50 @@ export class ModbusServer {
   private modbusTcpServer?: any;
   private modbusRtuServer?: any;
   private onDataChange: () => void;
+  private stats = {
+    connectedClients: 0,
+    totalRequests: 0,
+    totalErrors: 0,
+    totalLatency: 0,
+    requestCountInWindow: 0,
+    lastWindowTime: Date.now(),
+    reqsPerSecond: 0,
+    avgLatency: 0,
+    errorRate: 0
+  };
+  private statsInterval?: NodeJS.Timeout;
 
   constructor(onDataChange: () => void) {
     this.onDataChange = onDataChange;
     this.restart();
+    this.startStatsInterval();
+  }
+
+  private startStatsInterval() {
+    this.statsInterval = setInterval(() => {
+      const now = Date.now();
+      const elapsed = (now - this.stats.lastWindowTime) / 1000;
+      if (elapsed >= 1) {
+        this.stats.reqsPerSecond = Math.round(this.stats.requestCountInWindow / elapsed);
+        this.stats.requestCountInWindow = 0;
+        this.stats.lastWindowTime = now;
+        
+        if (this.stats.totalRequests > 0) {
+          this.stats.avgLatency = Math.round(this.stats.totalLatency / this.stats.totalRequests);
+          this.stats.errorRate = parseFloat(((this.stats.totalErrors / this.stats.totalRequests) * 100).toFixed(2));
+        }
+      }
+    }, 1000);
+  }
+
+  public getStats() {
+    return {
+      connectedClients: this.stats.connectedClients,
+      reqsPerSecond: this.stats.reqsPerSecond,
+      avgLatency: this.stats.avgLatency,
+      errorRate: this.stats.errorRate,
+      totalRequests: this.stats.totalRequests
+    };
   }
 
   public restart() {
@@ -47,6 +87,11 @@ export class ModbusServer {
     this.netServer = new NetServer();
     
     this.netServer.on('connection', (socket) => {
+      this.stats.connectedClients++;
+      socket.on('close', () => {
+        this.stats.connectedClients--;
+      });
+      
       const config = slaveManager.getConfig();
       if (config.stress.enabled && config.stress.disconnectChance > 0) {
         if (Math.random() * 100 < config.stress.disconnectChance) {
@@ -174,11 +219,23 @@ export class ModbusServer {
     }
   }
 
+  private async recordRequest(startTime: number, isError: boolean = false) {
+    const latency = Date.now() - startTime;
+    this.stats.totalRequests++;
+    this.stats.requestCountInWindow++;
+    this.stats.totalLatency += latency;
+    if (isError) this.stats.totalErrors++;
+  }
+
   private setupTcpHandlers() {
     this.modbusTcpServer.on('readHoldingRegisters', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) return cb(exc);
+      if (exc !== null) {
+        this.recordRequest(startTime, true);
+        return cb(exc);
+      }
       
       const details = {
         unitId: request.unitId,
@@ -200,13 +257,18 @@ export class ModbusServer {
         values.push(registers[start + i] || 0);
       }
       response.body.values = values;
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('readInputRegisters', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) return cb(exc);
+      if (exc !== null) {
+        this.recordRequest(startTime, true);
+        return cb(exc);
+      }
 
       const details = {
         unitId: request.unitId,
@@ -228,10 +290,12 @@ export class ModbusServer {
         values.push(registers[start + i] || 0);
       }
       response.body.values = values;
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('writeSingleRegister', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const details = {
         unitId: request.unitId,
@@ -246,10 +310,12 @@ export class ModbusServer {
         (slave.holdingRegisters as number[])[request.address] = request.value;
         this.onDataChange();
       }
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('writeMultipleRegisters', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const details = {
         unitId: request.unitId,
@@ -269,13 +335,18 @@ export class ModbusServer {
         }
         this.onDataChange();
       }
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('readCoils', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) return cb(exc);
+      if (exc !== null) {
+        this.recordRequest(startTime, true);
+        return cb(exc);
+      }
 
       const details = {
         unitId: request.unitId,
@@ -295,13 +366,18 @@ export class ModbusServer {
         values.push(coils[start + i] ? true : false);
       }
       response.body.values = values;
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('readDiscreteInputs', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) return cb(exc);
+      if (exc !== null) {
+        this.recordRequest(startTime, true);
+        return cb(exc);
+      }
 
       const details = {
         unitId: request.unitId,
@@ -321,10 +397,12 @@ export class ModbusServer {
         values.push(inputs[start + i] ? true : false);
       }
       response.body.values = values;
+      this.recordRequest(startTime);
       cb();
     });
 
     this.modbusTcpServer.on('writeSingleCoil', async (request: any, response: any, cb: any) => {
+      const startTime = Date.now();
       await this.applyStress();
       const details = {
         unitId: request.unitId,
@@ -339,6 +417,7 @@ export class ModbusServer {
         (slave.coils as number[])[request.address] = request.value ? 1 : 0;
         this.onDataChange();
       }
+      this.recordRequest(startTime);
       cb();
     });
   }

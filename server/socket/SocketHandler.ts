@@ -16,6 +16,13 @@ export class SocketHandler {
     logger.on('new-log', (log) => {
       this.io.emit('new-log', log);
     });
+
+    // Periodic stats broadcast
+    setInterval(() => {
+      if (this.modbusServer) {
+        this.io.emit('modbus-stats', this.modbusServer.getStats());
+      }
+    }, 1000);
   }
 
   public setModbusServer(server: ModbusServer) {
@@ -24,6 +31,9 @@ export class SocketHandler {
 
   public broadcastUpdate() {
     this.io.emit('slaves-update', slaveManager.getAllSlaves());
+    if (this.modbusServer) {
+      this.io.emit('modbus-stats', this.modbusServer.getStats());
+    }
   }
 
   private setupHandlers() {
@@ -34,6 +44,9 @@ export class SocketHandler {
       socket.emit('config-update', slaveManager.getConfig());
       socket.emit('error-config-update', slaveManager.getErrorConfig());
       socket.emit('logs-init', logger.getLogs());
+      if (this.modbusServer) {
+        socket.emit('modbus-stats', this.modbusServer.getStats());
+      }
 
       socket.on('add-slave', ({ unitId, name }) => {
         logger.info('Socket', `Adding slave: Unit ${unitId}, Name ${name}`);

@@ -10,12 +10,27 @@ export interface LogEntry {
   details?: any;
 }
 
+export interface ModbusStats {
+  connectedClients: number;
+  reqsPerSecond: number;
+  avgLatency: number;
+  errorRate: number;
+  totalRequests: number;
+}
+
 export function useModbusSocket() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [slaves, setSlaves] = useState<SlaveData[]>([]);
   const [config, setConfig] = useState<GlobalConfig | null>(null);
   const [errorConfig, setErrorConfig] = useState<ErrorConfig>({ enabled: false, errorCode: 1 });
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [stats, setStats] = useState<ModbusStats>({
+    connectedClients: 0,
+    reqsPerSecond: 0,
+    avgLatency: 0,
+    errorRate: 0,
+    totalRequests: 0
+  });
 
   useEffect(() => {
     const newSocket = io();
@@ -42,10 +57,14 @@ export function useModbusSocket() {
       setLogs(prev => [...prev.slice(-999), log]);
     });
 
+    newSocket.on('modbus-stats', (newStats: ModbusStats) => {
+      setStats(newStats);
+    });
+
     return () => {
       newSocket.close();
     };
   }, []);
 
-  return { socket, slaves, config, errorConfig, logs };
+  return { socket, slaves, config, errorConfig, logs, stats };
 }

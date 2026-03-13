@@ -10,6 +10,7 @@ import { useModbusSocket } from './hooks/useModbusSocket';
 // Components
 import { SidebarItem } from './components/ui/Layout';
 import { SlaveSelector } from './features/slaves/SlaveSelector';
+import { CommStatsBoard } from './components/CommStatsBoard';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { DataStoreView } from './features/datastore/DataStoreView';
 import { SimulationView } from './features/simulation/SimulationView';
@@ -19,7 +20,7 @@ import { HelpView } from './features/help/HelpView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
-  const { socket, slaves, config, errorConfig, logs } = useModbusSocket();
+  const { socket, slaves, config, errorConfig, logs, stats } = useModbusSocket();
   const [selectedUnitId, setSelectedUnitId] = useState(1);
   const location = useLocation();
   
@@ -77,8 +78,24 @@ function AppContent() {
       </aside>
 
       {/* Main Content */}
-      <main className="pl-72 min-h-screen">
-        <div className="max-w-6xl mx-auto p-12">
+      <main className="pl-72 min-h-screen flex flex-col">
+        {/* Global Top Header */}
+        <header className="sticky top-0 z-10 bg-black/80 backdrop-blur-md border-b border-zinc-900 px-12 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="px-3 py-1 bg-zinc-900 rounded-full border border-zinc-800 flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Server Online</span>
+            </div>
+            <div className="h-4 w-px bg-zinc-800" />
+            <span className="text-xs font-bold text-zinc-500">
+              {config?.protocol} Server : {config?.protocol === 'TCP' ? config.tcpPort : config?.rtu.path}
+            </span>
+          </div>
+          
+          <CommStatsBoard stats={stats} />
+        </header>
+
+        <div className="max-w-6xl w-full mx-auto p-12 flex-1">
           <AnimatePresence mode="wait">
             <Routes location={location}>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />

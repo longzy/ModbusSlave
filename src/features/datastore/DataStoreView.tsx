@@ -49,6 +49,29 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
   const [dataType, setDataType] = useState<DataType>('Int16');
   const [endianness, setEndianness] = useState<Endianness>('ABCD');
 
+  // Load view state on mount or slave change
+  React.useEffect(() => {
+    const saved = localStorage.getItem(`view_state_${slave.unitId}`);
+    if (saved) {
+      try {
+        const state = JSON.parse(saved);
+        if (state.activeTab) setActiveTab(state.activeTab);
+        if (state.startAddress !== undefined) setStartAddress(state.startAddress);
+        if (state.dataLength !== undefined) setDataLength(state.dataLength);
+        if (state.dataType) setDataType(state.dataType);
+        if (state.endianness) setEndianness(state.endianness);
+      } catch (e) {
+        console.error('Failed to load view state', e);
+      }
+    }
+  }, [slave.unitId]);
+
+  // Save view state whenever it changes
+  React.useEffect(() => {
+    const state = { activeTab, startAddress, dataLength, dataType, endianness };
+    localStorage.setItem(`view_state_${slave.unitId}`, JSON.stringify(state));
+  }, [slave.unitId, activeTab, startAddress, dataLength, dataType, endianness]);
+
   // Update history when slave data changes
   React.useEffect(() => {
     if (watchedAddress === null) return;
