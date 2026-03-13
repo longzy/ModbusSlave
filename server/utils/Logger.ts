@@ -84,3 +84,5 @@ class Logger extends EventEmitter {
 }
 
 export const logger = Logger.getInstance();
+
+// Force Git to recognize this file

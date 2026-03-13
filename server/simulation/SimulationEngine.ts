@@ -1,6 +1,7 @@
 import { slaveManager } from '../state/SlaveManager';
 import { logger } from '../utils/Logger';
 
+// Force Git to recognize this file
 export class SimulationEngine {
   private interval: NodeJS.Timeout | null = null;
   private onUpdate: () => void;

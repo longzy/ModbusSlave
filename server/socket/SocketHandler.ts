@@ -3,6 +3,7 @@ import { slaveManager } from '../state/SlaveManager';
 import { ModbusServer } from '../modbus/ModbusServer';
 import { logger } from '../utils/Logger';
 
+// Force Git to recognize this file
 export class SocketHandler {
   private io: SocketServer;
   private modbusServer?: ModbusServer;

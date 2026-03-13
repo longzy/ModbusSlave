@@ -1,5 +1,6 @@
-import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../types/modbus';
+import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../src/types/modbus';
 
+// Force Git to recognize this file
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
   private config: GlobalConfig = {

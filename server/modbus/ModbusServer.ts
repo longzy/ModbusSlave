@@ -4,6 +4,7 @@ import ModbusRTU from 'modbus-serial';
 import { slaveManager } from '../state/SlaveManager';
 import { logger } from '../utils/Logger';
 
+// Force Git to recognize this file
 export class ModbusServer {
   private netServer?: NetServer;
   private modbusTcpServer?: any;
