@@ -75,21 +75,43 @@ export class ModbusServer {
     }
   }
 
+  private checkException(unitId: number, address: number, quantity: number = 1): number | null {
+    const slave = slaveManager.getSlave(unitId);
+    if (!slave) return null;
+
+    // Check global error first
+    if (slaveManager.getErrorConfig().enabled) {
+      return slaveManager.getErrorConfig().errorCode;
+    }
+
+    // Check address-specific exception rules
+    // If any address in the requested range has an exception rule, trigger it based on probability
+    for (const rule of slave.simulationRules) {
+      if (rule.type === 'exception' && rule.address >= address && rule.address < address + quantity) {
+        const prob = rule.probability ?? 100;
+        if (Math.random() * 100 < prob) {
+          return rule.exceptionCode ?? 0x03;
+        }
+      }
+    }
+
+    return null;
+  }
+
   private startRtu(config: any) {
     logger.info('ModbusServer', `Starting RTU Server on ${config.path} (${config.baudRate}bps)`);
     
     const vector = {
       getHoldingRegister: (addr: number, unitId: number, cb: any) => {
         logger.debug('ModbusRTU', `Read Holding Register: Unit ${unitId}, Addr ${addr}`);
+        const exc = this.checkException(unitId, addr);
+        if (exc !== null) {
+          logger.error('ModbusRTU', `Simulated Exception ${exc} for Unit ${unitId} at Addr ${addr}`);
+          return cb(new Error('Simulated Exception ' + exc));
+        }
+        
         const slave = slaveManager.getSlave(unitId);
-        if (!slave) {
-          logger.warn('ModbusRTU', `Invalid Unit ID: ${unitId}`);
-          return cb(new Error('Invalid Unit ID'));
-        }
-        if (slaveManager.getErrorConfig().enabled) {
-          logger.error('ModbusRTU', `Simulated Error for Unit ${unitId}`);
-          return cb(new Error('Simulated Error'));
-        }
+        if (!slave) return cb(new Error('Invalid Unit ID'));
         
         const val = (slave.holdingRegisters as number[])[addr] || 0;
         cb(null, val);
@@ -155,6 +177,9 @@ export class ModbusServer {
   private setupTcpHandlers() {
     this.modbusTcpServer.on('readHoldingRegisters', async (request: any, response: any, cb: any) => {
       await this.applyStress();
+      const exc = this.checkException(request.unitId, request.address, request.quantity);
+      if (exc !== null) return cb(exc);
+      
       const details = {
         unitId: request.unitId,
         functionCode: 3,
@@ -180,6 +205,9 @@ export class ModbusServer {
 
     this.modbusTcpServer.on('readInputRegisters', async (request: any, response: any, cb: any) => {
       await this.applyStress();
+      const exc = this.checkException(request.unitId, request.address, request.quantity);
+      if (exc !== null) return cb(exc);
+
       const details = {
         unitId: request.unitId,
         functionCode: 4,
@@ -246,6 +274,9 @@ export class ModbusServer {
 
     this.modbusTcpServer.on('readCoils', async (request: any, response: any, cb: any) => {
       await this.applyStress();
+      const exc = this.checkException(request.unitId, request.address, request.quantity);
+      if (exc !== null) return cb(exc);
+
       const details = {
         unitId: request.unitId,
         functionCode: 1,
@@ -269,6 +300,9 @@ export class ModbusServer {
 
     this.modbusTcpServer.on('readDiscreteInputs', async (request: any, response: any, cb: any) => {
       await this.applyStress();
+      const exc = this.checkException(request.unitId, request.address, request.quantity);
+      if (exc !== null) return cb(exc);
+
       const details = {
         unitId: request.unitId,
         functionCode: 2,

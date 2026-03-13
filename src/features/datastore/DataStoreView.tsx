@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus } from 'lucide-react';
+import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus, Tag as TagIcon, Download, Upload, FileJson, FileSpreadsheet } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
-import { SlaveData } from '../../types/modbus';
+import { SlaveData, Tag } from '../../types/modbus';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
 import { ResponsiveContainer, LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
@@ -10,16 +10,19 @@ interface DataStoreViewProps {
   slave: SlaveData;
   onUpdate: (type: string, address: number, value: number) => void;
   onBatchUpdate?: (type: string, startAddress: number, endAddress: number, value: number) => void;
+  onUpdateTags: (tags: Tag[]) => void;
 }
 
 type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 
-export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewProps) => {
+export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSimulated, setFilterSimulated] = useState(false);
   const [editingCell, setEditingCell] = useState<{ type: string, address: number } | null>(null);
+  const [editingTag, setEditingTag] = useState<{ type: string, address: number } | null>(null);
   const [editValue, setEditValue] = useState('');
+  const [editTagValue, setEditTagValue] = useState('');
   
   // Batch Fill State
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
@@ -74,26 +77,154 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
       data = parsed.map((val, idx) => {
         const address = idx * step;
         const hasRule = slave.simulationRules.some(r => r.address === address);
+        const tag = slave.tags?.find(t => t.address === address && t.type === activeTab);
         return { 
           address, 
           value: val,
           hasRule,
+          tag,
           hex: typeof val === 'number' ? '0x' + (val < 0 ? (val >>> 0) : val).toString(16).toUpperCase().padStart(isRegister ? 4 : 2, '0') : '-'
         };
       });
     } else {
       const raw = activeTab === 'coil' ? slave.coils : slave.discreteInputs;
-      data = raw.map((val, idx) => ({ address: idx, value: val, hasRule: false }));
+      data = raw.map((val, idx) => {
+        const address = idx;
+        const tag = slave.tags?.find(t => t.address === address && t.type === activeTab);
+        return { address, value: val, hasRule: false, tag };
+      });
     }
 
     return data
       .filter(r => {
         const inRange = r.address >= startAddress && r.address < startAddress + dataLength;
-        const matchesSearch = r.address.toString().includes(searchQuery) || r.value.toString().toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSearch = 
+          r.address.toString().includes(searchQuery) || 
+          r.value.toString().toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (r.tag?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
         const matchesSimFilter = filterSimulated ? r.hasRule : true;
         return inRange && matchesSearch && matchesSimFilter;
       });
   }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, startAddress, dataLength]);
+
+  const handleUpdateTag = (address: number, name: string) => {
+    const existingTags = [...(slave.tags || [])];
+    const index = existingTags.findIndex(t => t.address === address && t.type === activeTab);
+    
+    if (name.trim() === '') {
+      if (index !== -1) {
+        existingTags.splice(index, 1);
+      }
+    } else {
+      if (index !== -1) {
+        existingTags[index] = { ...existingTags[index], name };
+      } else {
+        existingTags.push({
+          id: Math.random().toString(36).substr(2, 9),
+          address,
+          name,
+          type: activeTab,
+        });
+      }
+    }
+    onUpdateTags(existingTags);
+    setEditingTag(null);
+  };
+
+  const exportToJson = () => {
+    const data = {
+      unitId: slave.unitId,
+      name: slave.name,
+      tags: slave.tags || [],
+      registers: {
+        holding: slave.holdingRegisters,
+        input: slave.inputRegisters,
+        coil: slave.coils,
+        discrete: slave.discreteInputs
+      }
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slave_${slave.unitId}_config.json`;
+    a.click();
+  };
+
+  const exportToCsv = () => {
+    let csv = 'Type,Address,Name,Value,Description\n';
+    
+    const addRows = (type: TabType, raw: number[]) => {
+      raw.forEach((val, addr) => {
+        const tag = (slave.tags || []).find(t => t.address === addr && t.type === type);
+        if (tag || val !== 0) {
+          csv += `${type},${addr},"${tag?.name || ''}",${val},"${tag?.description || ''}"\n`;
+        }
+      });
+    };
+
+    addRows('holding', slave.holdingRegisters);
+    addRows('input', slave.inputRegisters);
+    addRows('coil', slave.coils);
+    addRows('discrete', slave.discreteInputs);
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slave_${slave.unitId}_data.csv`;
+    a.click();
+  };
+
+  const importData = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      if (file.name.endsWith('.json')) {
+        try {
+          const data = JSON.parse(content);
+          if (data.tags) onUpdateTags(data.tags);
+          // Initial values could also be updated here if needed, 
+          // but usually we want to preserve current state or have a clear prompt
+          // For now, let's just import tags as requested
+        } catch (err) {
+          alert('JSON 解析失败');
+        }
+      } else if (file.name.endsWith('.csv')) {
+        const lines = content.split('\n');
+        const newTags: Tag[] = [];
+        // Skip header
+        for (let i = 1; i < lines.length; i++) {
+          const parts = lines[i].split(',');
+          if (parts.length >= 4) {
+            const type = parts[0].trim() as any;
+            const address = parseInt(parts[1]);
+            const name = parts[2].replace(/"/g, '').trim();
+            const value = parseFloat(parts[3]);
+            
+            if (!isNaN(address)) {
+              if (name) {
+                newTags.push({
+                  id: Math.random().toString(36).substr(2, 9),
+                  address,
+                  name,
+                  type
+                });
+              }
+              if (!isNaN(value)) {
+                onUpdate(type, address, value);
+              }
+            }
+          }
+        }
+        if (newTags.length > 0) onUpdateTags(newTags);
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleUpdate = (address: number, value: string) => {
     const numValue = parseFloat(value);
@@ -135,6 +266,43 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
         <div className="min-w-0 flex-1">
           <h2 className="text-3xl font-bold tracking-tight truncate">数据存储: {slave.name}</h2>
           <p className="text-zinc-500 mt-1 truncate">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <input 
+              type="file" 
+              id="import-file" 
+              className="hidden" 
+              accept=".json,.csv"
+              onChange={importData}
+            />
+            <label 
+              htmlFor="import-file"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-sm font-bold cursor-pointer transition-all"
+            >
+              <Upload size={16} className="text-emerald-400" />
+              导入配置
+            </label>
+          </div>
+          <div className="flex bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+            <button 
+              onClick={exportToJson}
+              className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold"
+              title="导出 JSON"
+            >
+              <FileJson size={16} />
+              JSON
+            </button>
+            <div className="w-px h-4 bg-zinc-800 self-center mx-1" />
+            <button 
+              onClick={exportToCsv}
+              className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold"
+              title="导出 CSV"
+            >
+              <FileSpreadsheet size={16} />
+              CSV
+            </button>
+          </div>
         </div>
       </header>
 
@@ -323,13 +491,14 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
 
             {activeTab === 'holding' || activeTab === 'input' ? (
               <div className="max-h-[600px] overflow-y-auto border border-zinc-800 rounded-xl custom-scrollbar">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-sm table-fixed">
                   <thead className="bg-zinc-800/50 text-zinc-400 sticky top-0">
                     <tr>
-                      <th className="px-4 py-2 font-medium">地址</th>
-                      <th className="px-4 py-2 font-medium">数值 ({dataType})</th>
-                      <th className="px-4 py-2 font-medium">状态</th>
-                      <th className="px-4 py-2 font-medium text-right">操作</th>
+                      <th className="px-4 py-2 font-medium w-20">地址</th>
+                      <th className="px-4 py-2 font-medium w-48">别名 (Tag)</th>
+                      <th className="px-4 py-2 font-medium w-48">数值 ({dataType})</th>
+                      <th className="px-4 py-2 font-medium w-24">状态</th>
+                      <th className="px-4 py-2 font-medium text-right w-20">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800">
@@ -343,8 +512,41 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
                           setEditValue(reg.value.toString());
                         }}
                       >
-                        <td className="px-4 py-3 font-mono text-zinc-500">{reg.address.toString().padStart(4, '0')}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 font-mono text-zinc-500 truncate">{reg.address.toString().padStart(4, '0')}</td>
+                        <td className="px-4 py-3 overflow-hidden">
+                          {editingTag?.address === reg.address && editingTag?.type === activeTab ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              value={editTagValue}
+                              onChange={(e) => setEditTagValue(e.target.value)}
+                              onBlur={() => handleUpdateTag(reg.address, editTagValue)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleUpdateTag(reg.address, editTagValue)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="bg-zinc-950 border border-zinc-700 text-zinc-200 rounded px-2 py-0.5 w-full outline-none text-xs"
+                              placeholder="输入别名..."
+                            />
+                          ) : (
+                            <div 
+                              className="flex items-center gap-2 min-h-[20px] group/tag"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingTag({ type: activeTab, address: reg.address });
+                                setEditTagValue(reg.tag?.name || '');
+                              }}
+                            >
+                              {reg.tag ? (
+                                <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-2 py-0.5 rounded truncate block max-w-full">
+                                  {reg.tag.name}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-700 text-xs italic opacity-0 group-hover/tag:opacity-100 transition-opacity">点击设置别名</span>
+                              )}
+                              <TagIcon size={10} className="text-zinc-600 opacity-0 group-hover/tag:opacity-100" />
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 overflow-hidden">
                           <div className="flex flex-col">
                             {editingCell?.address === reg.address && editingCell?.type === activeTab ? (
                               <input
@@ -355,14 +557,14 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
                                 onChange={(e) => setEditValue(e.target.value)}
                                 onBlur={() => handleUpdate(reg.address, editValue)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleUpdate(reg.address, editValue)}
-                                className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 rounded px-2 py-0.5 w-32 outline-none"
+                                className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 rounded px-2 py-0.5 w-full outline-none"
                               />
                             ) : (
-                              <span className={`font-medium transition-colors ${activeTab === 'holding' ? 'text-zinc-200 group-hover:text-emerald-400' : 'text-zinc-400'}`}>
+                              <span className={`font-medium transition-colors truncate ${activeTab === 'holding' ? 'text-zinc-200 group-hover:text-emerald-400' : 'text-zinc-400'}`}>
                                 {dataType === 'Float32' ? Number(reg.value).toFixed(4) : reg.value}
                               </span>
                             )}
-                            <span className="text-[10px] text-zinc-600 font-mono">{reg.hex}</span>
+                            <span className="text-[10px] text-zinc-600 font-mono truncate">{reg.hex}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -397,21 +599,55 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate }: DataStoreViewP
             ) : (
               <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 max-h-[600px] overflow-y-auto p-2 custom-scrollbar">
                 {filteredData.map((item) => (
-                  <button
-                    key={item.address}
-                    disabled={activeTab === 'discrete'}
-                    onClick={() => onUpdate(activeTab, item.address, item.value ? 0 : 1)}
-                    className={`aspect-square rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
-                      item.value 
-                        ? activeTab === 'coil' 
-                          ? 'bg-emerald-500 border-emerald-400 text-black shadow-lg shadow-emerald-500/20' 
-                          : 'bg-orange-500 border-orange-400 text-black shadow-lg shadow-orange-500/20'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
-                    } ${activeTab === 'discrete' ? 'cursor-default' : 'cursor-pointer'}`}
-                  >
-                    <span className="text-[10px] font-bold opacity-50">{item.address}</span>
-                    <span className="text-xs font-black">{item.value ? 'ON' : 'OFF'}</span>
-                  </button>
+                  <div key={item.address} className="relative group/btn">
+                    <button
+                      disabled={activeTab === 'discrete'}
+                      onClick={() => onUpdate(activeTab, item.address, item.value ? 0 : 1)}
+                      className={`w-full aspect-square rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
+                        item.value 
+                          ? activeTab === 'coil' 
+                            ? 'bg-emerald-500 border-emerald-400 text-black shadow-lg shadow-emerald-500/20' 
+                            : 'bg-orange-500 border-orange-400 text-black shadow-lg shadow-orange-500/20'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                      } ${activeTab === 'discrete' ? 'cursor-default' : 'cursor-pointer'}`}
+                    >
+                      <span className="text-[10px] font-bold opacity-50">{item.address}</span>
+                      <span className="text-xs font-black">{item.value ? 'ON' : 'OFF'}</span>
+                    </button>
+                    
+                    {/* Tag Overlay for Bits */}
+                    {item.tag && (
+                      <div className="absolute -top-1 -right-1 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-[8px] font-bold text-emerald-400 shadow-xl pointer-events-none">
+                        {item.tag.name}
+                      </div>
+                    )}
+                    
+                    {/* Tag Edit Trigger */}
+                    <button 
+                      onClick={() => {
+                        setEditingTag({ type: activeTab, address: item.address });
+                        setEditTagValue(item.tag?.name || '');
+                      }}
+                      className="absolute bottom-1 right-1 p-1 bg-black/50 rounded opacity-0 group-hover/btn:opacity-100 transition-opacity"
+                    >
+                      <TagIcon size={8} className="text-zinc-400" />
+                    </button>
+
+                    {editingTag?.address === item.address && editingTag?.type === activeTab && (
+                      <div className="absolute inset-0 z-10 bg-zinc-900 rounded-xl p-2 flex flex-col gap-2">
+                        <input
+                          autoFocus
+                          type="text"
+                          value={editTagValue}
+                          onChange={(e) => setEditTagValue(e.target.value)}
+                          onBlur={() => handleUpdateTag(item.address, editTagValue)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleUpdateTag(item.address, editTagValue)}
+                          className="w-full bg-black border border-zinc-700 text-zinc-200 rounded px-1 py-0.5 text-[10px] outline-none"
+                          placeholder="别名..."
+                        />
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}

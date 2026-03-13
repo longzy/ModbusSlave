@@ -73,6 +73,12 @@ export class SocketHandler {
         this.broadcastUpdate();
       });
 
+      socket.on('update-tags', ({ unitId, tags }) => {
+        logger.info('Socket', `Update tags: Unit ${unitId}, Tags count ${tags.length}`);
+        slaveManager.updateTags(unitId, tags);
+        this.broadcastUpdate();
+      });
+
       socket.on('update-config', (config) => {
         logger.info('Socket', `Update global config: Protocol ${config.protocol}`);
         slaveManager.updateConfig(config);

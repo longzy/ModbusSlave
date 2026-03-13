@@ -46,6 +46,7 @@ export class SlaveManager {
         if (parsed.slaves) {
           this.slaves.clear();
           parsed.slaves.forEach((slave: SlaveData) => {
+            if (!slave.tags) slave.tags = [];
             this.slaves.set(slave.unitId, slave);
           });
         }
@@ -85,6 +86,7 @@ export class SlaveManager {
     if (fullConfig.slaves) {
       this.slaves.clear();
       fullConfig.slaves.forEach(slave => {
+        if (!slave.tags) slave.tags = [];
         this.slaves.set(slave.unitId, slave);
       });
     }
@@ -108,7 +110,8 @@ export class SlaveManager {
           address: 0,
           step: 1
         }
-      ]
+      ],
+      tags: []
     };
     this.slaves.set(unitId, slave);
     this.save();
@@ -168,6 +171,14 @@ export class SlaveManager {
     const slave = this.slaves.get(unitId);
     if (slave) {
       slave.simulationRules = rules;
+      this.save();
+    }
+  }
+
+  public updateTags(unitId: number, tags: any[]) {
+    const slave = this.slaves.get(unitId);
+    if (slave) {
+      slave.tags = tags;
       this.save();
     }
   }

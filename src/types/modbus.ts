@@ -25,7 +25,7 @@ export interface GlobalConfig {
 
 export interface SimulationRule {
   id: string;
-  type: 'increment' | 'random' | 'sine' | 'script';
+  type: 'increment' | 'random' | 'sine' | 'script' | 'exception';
   address: number;
   step?: number;
   min?: number;
@@ -34,6 +34,16 @@ export interface SimulationRule {
   amplitude?: number;
   offset?: number;
   script?: string;
+  exceptionCode?: number;
+  probability?: number; // 0-100
+}
+
+export interface Tag {
+  id: string;
+  address: number;
+  name: string;
+  description?: string;
+  type: 'holding' | 'input' | 'coil' | 'discrete';
 }
 
 export interface SlaveData {
@@ -46,6 +56,7 @@ export interface SlaveData {
   discreteInputs: number[];
   simulationRunning: boolean;
   simulationRules: SimulationRule[];
+  tags: Tag[];
 }
 
 export interface ErrorConfig {

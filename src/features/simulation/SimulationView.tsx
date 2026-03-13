@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Play, Pause, Plus, Trash2, Zap, Code2 } from 'lucide-react';
+import { Play, Pause, Plus, Trash2, Zap, Code2, AlertTriangle } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, SimulationRule } from '../../types/modbus';
 
@@ -18,13 +18,15 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
       id: Math.random().toString(36).substr(2, 9),
       type: newRule.type as any,
       address: newRule.address || 0,
-      step: newRule.step,
-      min: newRule.min,
-      max: newRule.max,
-      frequency: newRule.frequency,
-      amplitude: newRule.amplitude,
-      offset: newRule.offset,
-      script: newRule.script,
+      step: newRule.step ?? 1,
+      min: newRule.min ?? 0,
+      max: newRule.max ?? 100,
+      frequency: newRule.frequency ?? 1,
+      amplitude: newRule.amplitude ?? 100,
+      offset: newRule.offset ?? 0,
+      script: newRule.script ?? '',
+      exceptionCode: newRule.exceptionCode ?? 0x03,
+      probability: newRule.probability ?? 100,
     };
     onUpdateRules([...slave.simulationRules, rule]);
   };
@@ -66,13 +68,23 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                 <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">规则类型</label>
                 <select 
                   value={newRule.type}
-                  onChange={(e) => setNewRule({...newRule, type: e.target.value as any})}
+                  onChange={(e) => {
+                    const type = e.target.value as any;
+                    const defaults: Partial<SimulationRule> = { type, address: newRule.address || 0 };
+                    if (type === 'increment') defaults.step = 1;
+                    if (type === 'random') { defaults.min = 0; defaults.max = 100; }
+                    if (type === 'sine') { defaults.frequency = 1; defaults.amplitude = 100; defaults.offset = 0; }
+                    if (type === 'exception') { defaults.exceptionCode = 0x03; defaults.probability = 100; }
+                    if (type === 'script') { defaults.script = 'if (H[0] > 100) H[1] = 1;'; }
+                    setNewRule(defaults);
+                  }}
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 >
                   <option value="increment">自动递增</option>
                   <option value="random">随机范围</option>
                   <option value="sine">正弦波</option>
                   <option value="script">脚本逻辑 (JS)</option>
+                  <option value="exception">异常注入 (Error)</option>
                 </select>
               </div>
               
@@ -176,6 +188,36 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                 </div>
               )}
 
+              {newRule.type === 'exception' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">异常码 (Hex)</label>
+                    <select 
+                      value={newRule.exceptionCode ?? 0x03}
+                      onChange={(e) => setNewRule({...newRule, exceptionCode: parseInt(e.target.value)})}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                    >
+                      <option value={0x01}>0x01 - 非法功能码</option>
+                      <option value={0x02}>0x02 - 非法数据地址</option>
+                      <option value={0x03}>0x03 - 非法数据值</option>
+                      <option value={0x04}>0x04 - 从站设备故障</option>
+                      <option value={0x0B}>0x0B - 网关目标设备响应失败</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">触发概率 (0-100%)</label>
+                    <input 
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={newRule.probability ?? 100}
+                      onChange={(e) => setNewRule({...newRule, probability: parseInt(e.target.value) || 0})}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={addRule}
                 className="w-full bg-zinc-100 hover:bg-white text-black font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 mt-4"
@@ -204,11 +246,12 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                         {rule.type === 'random' && <Zap size={18} />}
                         {rule.type === 'sine' && <Activity size={18} />}
                         {rule.type === 'script' && <Code2 size={18} />}
+                        {rule.type === 'exception' && <AlertTriangle size={18} className="text-red-400" />}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-zinc-200 uppercase text-xs">
-                            {rule.type === 'increment' ? '自动递增' : rule.type === 'random' ? '随机范围' : rule.type === 'sine' ? '正弦波' : '脚本逻辑'}
+                            {rule.type === 'increment' ? '自动递增' : rule.type === 'random' ? '随机范围' : rule.type === 'sine' ? '正弦波' : rule.type === 'script' ? '脚本逻辑' : '异常注入'}
                           </span>
                           {rule.type !== 'script' && (
                             <>
@@ -222,6 +265,7 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                           {rule.type === 'random' && `范围: ${rule.min} - ${rule.max}`}
                           {rule.type === 'sine' && `频率: ${rule.frequency}Hz, 振幅: ${rule.amplitude}, 偏移: ${rule.offset}`}
                           {rule.type === 'script' && <span className="font-mono text-emerald-500/70">{rule.script}</span>}
+                          {rule.type === 'exception' && `异常码: 0x${rule.exceptionCode?.toString(16).toUpperCase().padStart(2, '0')}, 概率: ${rule.probability}%`}
                         </div>
                       </div>
                     </div>
