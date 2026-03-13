@@ -78,6 +78,27 @@ async function startServer() {
     res.json({ success: true });
   });
 
+  // --- Snapshots API ---
+  app.post('/api/slaves/:unitId/snapshots', (req, res) => {
+    const { name } = req.body;
+    const snapshot = slaveManager.createSnapshot(parseInt(req.params.unitId), name);
+    if (!snapshot) return res.status(404).json({ error: 'Slave not found' });
+    broadcast();
+    res.json(snapshot);
+  });
+
+  app.post('/api/slaves/:unitId/snapshots/:snapshotId/apply', (req, res) => {
+    slaveManager.applySnapshot(parseInt(req.params.unitId), req.params.snapshotId);
+    broadcast();
+    res.json({ success: true });
+  });
+
+  app.delete('/api/slaves/:unitId/snapshots/:snapshotId', (req, res) => {
+    slaveManager.deleteSnapshot(parseInt(req.params.unitId), req.params.snapshotId);
+    broadcast();
+    res.json({ success: true });
+  });
+
   // Get/Update Config
   app.get('/api/config', (req, res) => res.json(slaveManager.getConfig()));
   app.post('/api/config', (req, res) => {

@@ -6,16 +6,23 @@ import { SlaveData, Tag } from '../../types/modbus';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
 import { ResponsiveContainer, LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
+import { SnapshotManager } from './SnapshotManager';
+
 interface DataStoreViewProps {
   slave: SlaveData;
   onUpdate: (type: string, address: number, value: number) => void;
   onBatchUpdate?: (type: string, startAddress: number, endAddress: number, value: number) => void;
   onUpdateTags: (tags: Tag[]) => void;
+  onSnapshotAction?: {
+    create: (name: string) => void;
+    apply: (id: string) => void;
+    delete: (id: string) => void;
+  };
 }
 
 type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 
-export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags }: DataStoreViewProps) => {
+export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, onSnapshotAction }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSimulated, setFilterSimulated] = useState(false);
@@ -305,6 +312,18 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags }: 
           </div>
         </div>
       </header>
+
+      {/* Snapshots Section */}
+      {onSnapshotAction && (
+        <Card>
+          <SnapshotManager 
+            slave={slave}
+            onCreate={onSnapshotAction.create}
+            onApply={onSnapshotAction.apply}
+            onDelete={onSnapshotAction.delete}
+          />
+        </Card>
+      )}
 
       <AnimatePresence>
         {watchedAddress !== null && (

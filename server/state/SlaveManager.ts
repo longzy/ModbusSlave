@@ -47,6 +47,7 @@ export class SlaveManager {
           this.slaves.clear();
           parsed.slaves.forEach((slave: SlaveData) => {
             if (!slave.tags) slave.tags = [];
+            if (!slave.snapshots) slave.snapshots = [];
             this.slaves.set(slave.unitId, slave);
           });
         }
@@ -111,7 +112,8 @@ export class SlaveManager {
           step: 1
         }
       ],
-      tags: []
+      tags: [],
+      snapshots: []
     };
     this.slaves.set(unitId, slave);
     this.save();
@@ -181,6 +183,49 @@ export class SlaveManager {
       slave.tags = tags;
       this.save();
     }
+  }
+
+  public createSnapshot(unitId: number, name: string) {
+    const slave = this.slaves.get(unitId);
+    if (!slave) return;
+
+    const snapshot = {
+      id: Math.random().toString(36).substr(2, 9),
+      name,
+      timestamp: new Date().toISOString(),
+      holdingRegisters: [...slave.holdingRegisters],
+      inputRegisters: [...slave.inputRegisters],
+      coils: [...slave.coils],
+      discreteInputs: [...slave.discreteInputs]
+    };
+
+    if (!slave.snapshots) slave.snapshots = [];
+    slave.snapshots.push(snapshot);
+    this.save();
+    return snapshot;
+  }
+
+  public applySnapshot(unitId: number, snapshotId: string) {
+    const slave = this.slaves.get(unitId);
+    if (!slave || !slave.snapshots) return;
+
+    const snapshot = slave.snapshots.find(s => s.id === snapshotId);
+    if (!snapshot) return;
+
+    slave.holdingRegisters = [...snapshot.holdingRegisters];
+    slave.inputRegisters = [...snapshot.inputRegisters];
+    slave.coils = [...snapshot.coils];
+    slave.discreteInputs = [...snapshot.discreteInputs];
+    
+    this.save();
+  }
+
+  public deleteSnapshot(unitId: number, snapshotId: string) {
+    const slave = this.slaves.get(unitId);
+    if (!slave || !slave.snapshots) return;
+
+    slave.snapshots = slave.snapshots.filter(s => s.id !== snapshotId);
+    this.save();
   }
 
   public getSlave(unitId: number) {

@@ -46,6 +46,16 @@ export interface Tag {
   type: 'holding' | 'input' | 'coil' | 'discrete';
 }
 
+export interface Snapshot {
+  id: string;
+  name: string;
+  timestamp: string;
+  holdingRegisters: number[];
+  inputRegisters: number[];
+  coils: number[];
+  discreteInputs: number[];
+}
+
 export interface SlaveData {
   id: string;
   unitId: number;
@@ -57,6 +67,7 @@ export interface SlaveData {
   simulationRunning: boolean;
   simulationRules: SimulationRule[];
   tags: Tag[];
+  snapshots: Snapshot[];
 }
 
 export interface ErrorConfig {

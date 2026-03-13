@@ -79,6 +79,24 @@ export class SocketHandler {
         this.broadcastUpdate();
       });
 
+      socket.on('create-snapshot', ({ unitId, name }) => {
+        logger.info('Socket', `Creating snapshot: Unit ${unitId}, Name ${name}`);
+        slaveManager.createSnapshot(unitId, name);
+        this.broadcastUpdate();
+      });
+
+      socket.on('apply-snapshot', ({ unitId, snapshotId }) => {
+        logger.info('Socket', `Applying snapshot: Unit ${unitId}, ID ${snapshotId}`);
+        slaveManager.applySnapshot(unitId, snapshotId);
+        this.broadcastUpdate();
+      });
+
+      socket.on('delete-snapshot', ({ unitId, snapshotId }) => {
+        logger.info('Socket', `Deleting snapshot: Unit ${unitId}, ID ${snapshotId}`);
+        slaveManager.deleteSnapshot(unitId, snapshotId);
+        this.broadcastUpdate();
+      });
+
       socket.on('update-config', (config) => {
         logger.info('Socket', `Update global config: Protocol ${config.protocol}`);
         slaveManager.updateConfig(config);
