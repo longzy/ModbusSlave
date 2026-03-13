@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus, Tag as TagIcon, Download, Upload, FileJson, FileSpreadsheet } from 'lucide-react';
+import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus, Tag as TagIcon, Download, Upload, FileJson, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, Tag } from '../../types/modbus';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
@@ -25,17 +25,30 @@ type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, onSnapshotAction }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState<string>('all');
   const [filterSimulated, setFilterSimulated] = useState(false);
   const [editingCell, setEditingCell] = useState<{ type: string, address: number } | null>(null);
   const [editingTag, setEditingTag] = useState<{ type: string, address: number } | null>(null);
+  const [editingGroup, setEditingGroup] = useState<{ type: string, address: number } | null>(null);
   const [editValue, setEditValue] = useState('');
   const [editTagValue, setEditTagValue] = useState('');
+  const [editGroupValue, setEditGroupValue] = useState('');
   
   // Batch Fill State
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [batchStart, setBatchStart] = useState<number>(0);
   const [batchEnd, setBatchEnd] = useState<number>(100);
   const [batchValue, setBatchValue] = useState<string>('0');
+  
+  // Batch Tag State
+  const [isBatchTagModalOpen, setIsBatchTagModalOpen] = useState(false);
+  const [batchTagStart, setBatchTagStart] = useState<number>(0);
+  const [batchTagEnd, setBatchTagEnd] = useState<number>(100);
+  const [batchTagGroup, setBatchTagGroup] = useState<string>('');
+  const [batchTagName, setBatchTagName] = useState<string>('');
+  
+  // Batch Menu State
+  const [isBatchMenuOpen, setIsBatchMenuOpen] = useState(false);
   
   // View Range State
   const [startAddress, setStartAddress] = useState<number>(0);
@@ -131,11 +144,21 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
         const matchesSearch = 
           r.address.toString().includes(searchQuery) || 
           r.value.toString().toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (r.tag?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
+          (r.tag?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (r.tag?.group || '').toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesGroup = selectedGroup === 'all' || r.tag?.group === selectedGroup;
         const matchesSimFilter = filterSimulated ? r.hasRule : true;
-        return inRange && matchesSearch && matchesSimFilter;
+        return inRange && matchesSearch && matchesSimFilter && matchesGroup;
       });
-  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, startAddress, dataLength]);
+  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, startAddress, dataLength, selectedGroup]);
+
+  const groups = useMemo(() => {
+    const g = new Set<string>();
+    slave.tags?.forEach(t => {
+      if (t.group) g.add(t.group);
+    });
+    return Array.from(g).sort();
+  }, [slave.tags]);
 
   const handleUpdateTag = (address: number, name: string) => {
     const existingTags = [...(slave.tags || [])];
@@ -143,7 +166,12 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     
     if (name.trim() === '') {
       if (index !== -1) {
-        existingTags.splice(index, 1);
+        // Only remove if group is also empty
+        if (!existingTags[index].group) {
+          existingTags.splice(index, 1);
+        } else {
+          existingTags[index] = { ...existingTags[index], name: '' };
+        }
       }
     } else {
       if (index !== -1) {
@@ -159,6 +187,36 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     }
     onUpdateTags(existingTags);
     setEditingTag(null);
+  };
+
+  const handleUpdateGroup = (address: number, group: string) => {
+    const existingTags = [...(slave.tags || [])];
+    const index = existingTags.findIndex(t => t.address === address && t.type === activeTab);
+    
+    if (group.trim() === '') {
+      if (index !== -1) {
+        if (!existingTags[index].name) {
+          existingTags.splice(index, 1);
+        } else {
+          const { group: _, ...rest } = existingTags[index];
+          existingTags[index] = rest as Tag;
+        }
+      }
+    } else {
+      if (index !== -1) {
+        existingTags[index] = { ...existingTags[index], group };
+      } else {
+        existingTags.push({
+          id: Math.random().toString(36).substr(2, 9),
+          address,
+          name: '',
+          type: activeTab,
+          group
+        });
+      }
+    }
+    onUpdateTags(existingTags);
+    setEditingGroup(null);
   };
 
   const exportToJson = () => {
@@ -276,6 +334,39 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     if (isNaN(numValue) || !onBatchUpdate) return;
     onBatchUpdate(activeTab, batchStart, batchEnd, numValue);
     setIsBatchModalOpen(false);
+  };
+
+  const handleBatchTagSubmit = () => {
+    if (batchTagStart > batchTagEnd) return;
+    
+    const existingTags = [...(slave.tags || [])];
+    
+    for (let addr = batchTagStart; addr <= batchTagEnd; addr++) {
+      const index = existingTags.findIndex(t => t.address === addr && t.type === activeTab);
+      
+      const name = batchTagName ? (batchTagStart === batchTagEnd ? batchTagName : `${batchTagName}_${addr - batchTagStart + 1}`) : undefined;
+      const group = batchTagGroup || undefined;
+      
+      if (index !== -1) {
+        if (name !== undefined) existingTags[index].name = name;
+        if (group !== undefined) existingTags[index].group = group;
+      } else {
+        if (name || group) {
+          existingTags.push({
+            id: Math.random().toString(36).substr(2, 9),
+            address: addr,
+            name: name || '',
+            type: activeTab,
+            group: group
+          });
+        }
+      }
+    }
+    
+    onUpdateTags(existingTags);
+    setIsBatchTagModalOpen(false);
+    setBatchTagName('');
+    setBatchTagGroup('');
   };
 
   const tabs = [
@@ -429,13 +520,55 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
           subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
           action={
             <div className="flex items-center gap-3">
-              <button
-                onClick={() => setIsBatchModalOpen(true)}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-sm font-medium transition-all whitespace-nowrap"
-              >
-                <CopyPlus size={16} />
-                批量填充
-              </button>
+              <div className="relative">
+                <button
+                  onClick={() => setIsBatchMenuOpen(!isBatchMenuOpen)}
+                  className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-sm font-medium transition-all whitespace-nowrap"
+                >
+                  <CopyPlus size={16} />
+                  批量操作
+                  <ChevronDown size={14} className={`transition-transform ${isBatchMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                
+                <AnimatePresence>
+                  {isBatchMenuOpen && (
+                    <>
+                      <div 
+                        className="fixed inset-0 z-40" 
+                        onClick={() => setIsBatchMenuOpen(false)} 
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: 5, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 5, scale: 0.95 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute right-0 top-full mt-2 w-48 bg-zinc-900 border border-zinc-800 rounded-xl shadow-xl z-50 overflow-hidden"
+                      >
+                        <button
+                          onClick={() => {
+                            setIsBatchModalOpen(true);
+                            setIsBatchMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors text-left"
+                        >
+                          <CopyPlus size={16} className="text-emerald-400" />
+                          批量填充数值
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsBatchTagModalOpen(true);
+                            setIsBatchMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors text-left border-t border-zinc-800/50"
+                        >
+                          <TagIcon size={16} className="text-blue-400" />
+                          批量设置标签/分组
+                        </button>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
               <button
                 onClick={() => setFilterSimulated(!filterSimulated)}
                 className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg border transition-all text-sm font-medium whitespace-nowrap ${
@@ -447,6 +580,16 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 <Filter size={16} />
                 仅显示仿真
               </button>
+              <select
+                value={selectedGroup}
+                onChange={(e) => setSelectedGroup(e.target.value)}
+                className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              >
+                <option value="all">所有分组</option>
+                {groups.map(g => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
               <div className="relative w-64 hidden sm:block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
                 <input
@@ -537,8 +680,9 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                   <thead className="bg-zinc-800/50 text-zinc-400 sticky top-0">
                     <tr>
                       <th className="px-4 py-2 font-medium w-20">地址</th>
-                      <th className="px-4 py-2 font-medium w-48">别名 (Tag)</th>
-                      <th className="px-4 py-2 font-medium w-48">数值 ({dataType})</th>
+                      <th className="px-4 py-2 font-medium w-40">分组 (Group)</th>
+                      <th className="px-4 py-2 font-medium w-40">别名 (Tag)</th>
+                      <th className="px-4 py-2 font-medium w-40">数值 ({dataType})</th>
                       <th className="px-4 py-2 font-medium w-24">状态</th>
                       <th className="px-4 py-2 font-medium text-right w-20">操作</th>
                     </tr>
@@ -555,6 +699,38 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                         }}
                       >
                         <td className="px-4 py-3 font-mono text-zinc-500 truncate">{reg.address.toString().padStart(4, '0')}</td>
+                        <td className="px-4 py-3 overflow-hidden">
+                          {editingGroup?.address === reg.address && editingGroup?.type === activeTab ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              value={editGroupValue}
+                              onChange={(e) => setEditGroupValue(e.target.value)}
+                              onBlur={() => handleUpdateGroup(reg.address, editGroupValue)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleUpdateGroup(reg.address, editGroupValue)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="bg-zinc-950 border border-zinc-700 text-zinc-200 rounded px-2 py-0.5 w-full outline-none text-xs"
+                              placeholder="输入分组..."
+                            />
+                          ) : (
+                            <div 
+                              className="flex items-center gap-2 min-h-[20px] group/group"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingGroup({ type: activeTab, address: reg.address });
+                                setEditGroupValue(reg.tag?.group || '');
+                              }}
+                            >
+                              {reg.tag?.group ? (
+                                <span className="text-blue-400 font-bold text-[10px] bg-blue-500/10 px-2 py-0.5 rounded truncate block max-w-full uppercase tracking-wider">
+                                  {reg.tag.group}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-700 text-[10px] italic opacity-0 group-hover/group:opacity-100 transition-opacity">点击设置分组</span>
+                              )}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-4 py-3 overflow-hidden">
                           {editingTag?.address === reg.address && editingTag?.type === activeTab ? (
                             <input
@@ -760,6 +936,86 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                   className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400 transition-colors"
                 >
                   确认填充
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* Batch Tag Modal */}
+      <AnimatePresence>
+        {isBatchTagModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+            >
+              <div className="flex items-center justify-between p-4 border-b border-zinc-800">
+                <h3 className="text-lg font-bold">批量设置标签/分组</h3>
+                <button onClick={() => setIsBatchTagModalOpen(false)} className="p-1 hover:bg-zinc-800 rounded-lg transition-colors">
+                  <X size={20} className="text-zinc-500" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm text-zinc-400">起始地址</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="65535"
+                      value={batchTagStart}
+                      onChange={(e) => setBatchTagStart(parseInt(e.target.value) || 0)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm text-zinc-400">结束地址</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="65535"
+                      value={batchTagEnd}
+                      onChange={(e) => setBatchTagEnd(parseInt(e.target.value) || 0)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm text-zinc-400">统一分组 (Group) <span className="text-zinc-600 text-xs">- 留空则不修改</span></label>
+                  <input
+                    type="text"
+                    value={batchTagGroup}
+                    onChange={(e) => setBatchTagGroup(e.target.value)}
+                    placeholder="例如：动力系统"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm text-zinc-400">基础别名 (Tag) <span className="text-zinc-600 text-xs">- 留空则不修改</span></label>
+                  <input
+                    type="text"
+                    value={batchTagName}
+                    onChange={(e) => setBatchTagName(e.target.value)}
+                    placeholder="例如：Motor (将自动生成 Motor_1, Motor_2...)"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-3 p-4 border-t border-zinc-800 bg-zinc-900/50">
+                <button
+                  onClick={() => setIsBatchTagModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleBatchTagSubmit}
+                  className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400 transition-colors"
+                >
+                  确认设置
                 </button>
               </div>
             </motion.div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { SlaveData, ErrorConfig, GlobalConfig } from '../types/modbus';
+import { SlaveData, ErrorConfig, GlobalConfig, AssetTemplate } from '../types/modbus';
 
 export interface LogEntry {
   timestamp: string;
@@ -21,6 +21,7 @@ export interface ModbusStats {
 export function useModbusSocket() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [slaves, setSlaves] = useState<SlaveData[]>([]);
+  const [templates, setTemplates] = useState<AssetTemplate[]>([]);
   const [config, setConfig] = useState<GlobalConfig | null>(null);
   const [errorConfig, setErrorConfig] = useState<ErrorConfig>({ enabled: false, errorCode: 1 });
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -61,10 +62,14 @@ export function useModbusSocket() {
       setStats(newStats);
     });
 
+    newSocket.on('templates-update', (updatedTemplates: AssetTemplate[]) => {
+      setTemplates(updatedTemplates);
+    });
+
     return () => {
       newSocket.close();
     };
   }, []);
 
-  return { socket, slaves, config, errorConfig, logs, stats };
+  return { socket, slaves, templates, config, errorConfig, logs, stats };
 }

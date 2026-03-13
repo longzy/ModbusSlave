@@ -1,4 +1,4 @@
-import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../src/types/modbus';
+import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig, AssetTemplate } from '../../src/types/modbus';
 import fs from 'fs';
 import path from 'path';
 
@@ -7,6 +7,7 @@ const DATA_FILE = path.join(DATA_DIR, 'modbus_state.json');
 
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
+  private templates: AssetTemplate[] = [];
   private config: GlobalConfig = {
     protocol: 'TCP',
     tcpPort: 5020,
@@ -43,6 +44,7 @@ export class SlaveManager {
         const data = fs.readFileSync(DATA_FILE, 'utf-8');
         const parsed = JSON.parse(data);
         if (parsed.global) this.config = parsed.global;
+        if (parsed.templates) this.templates = parsed.templates;
         if (parsed.slaves) {
           this.slaves.clear();
           parsed.slaves.forEach((slave: SlaveData) => {
@@ -76,6 +78,7 @@ export class SlaveManager {
     return {
       global: this.config,
       slaves: this.getAllSlaves(),
+      templates: this.templates,
       version: '1.0.0'
     };
   }
@@ -83,6 +86,9 @@ export class SlaveManager {
   public setFullConfig(fullConfig: FullConfig) {
     if (fullConfig.global) {
       this.config = fullConfig.global;
+    }
+    if (fullConfig.templates) {
+      this.templates = fullConfig.templates;
     }
     if (fullConfig.slaves) {
       this.slaves.clear();
@@ -230,6 +236,15 @@ export class SlaveManager {
 
   public getSlave(unitId: number) {
     return this.slaves.get(unitId);
+  }
+
+  public getTemplates(): AssetTemplate[] {
+    return this.templates;
+  }
+
+  public updateTemplates(templates: AssetTemplate[]) {
+    this.templates = templates;
+    this.save();
   }
 
   public getAllSlaves(): SlaveData[] {

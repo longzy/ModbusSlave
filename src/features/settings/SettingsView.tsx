@@ -2,16 +2,17 @@ import React, { useRef } from 'react';
 import { motion } from 'motion/react';
 import { ShieldAlert, Info, Cpu, Network, Download, Upload, FileJson, Activity } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
-import { GlobalConfig, ProtocolType, RTUConfig, FullConfig, SlaveData } from '../../types/modbus';
+import { GlobalConfig, ProtocolType, RTUConfig, FullConfig, SlaveData, AssetTemplate } from '../../types/modbus';
 
 interface SettingsViewProps {
   config: GlobalConfig;
   slaves: SlaveData[];
+  templates: AssetTemplate[];
   onUpdateConfig: (config: Partial<GlobalConfig>) => void;
   onImportConfig: (config: FullConfig) => void;
 }
 
-export const SettingsView = ({ config, slaves, onUpdateConfig, onImportConfig }: SettingsViewProps) => {
+export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImportConfig }: SettingsViewProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleProtocolChange = (protocol: ProtocolType) => {
@@ -26,6 +27,7 @@ export const SettingsView = ({ config, slaves, onUpdateConfig, onImportConfig }:
     const fullConfig: FullConfig = {
       global: config,
       slaves: slaves,
+      templates: templates,
       version: '1.0.0'
     };
     const blob = new Blob([JSON.stringify(fullConfig, null, 2)], { type: 'application/json' });

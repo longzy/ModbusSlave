@@ -44,6 +44,16 @@ export interface Tag {
   name: string;
   description?: string;
   type: 'holding' | 'input' | 'coil' | 'discrete';
+  group?: string;
+}
+
+export interface AssetTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  tags: Tag[];
+  initialValues: { [key: string]: number };
+  createdAt: string;
 }
 
 export interface Snapshot {
@@ -78,5 +88,6 @@ export interface ErrorConfig {
 export interface FullConfig {
   global: GlobalConfig;
   slaves: SlaveData[];
+  templates: AssetTemplate[];
   version: string;
 }

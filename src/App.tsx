@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal } from 'lucide-react';
+import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal, LayoutTemplate } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
@@ -14,13 +14,14 @@ import { CommStatsBoard } from './components/CommStatsBoard';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { DataStoreView } from './features/datastore/DataStoreView';
 import { SimulationView } from './features/simulation/SimulationView';
+import { TemplateManager } from './features/templates/TemplateManager';
 import { SettingsView } from './features/settings/SettingsView';
 import { LogsView } from './features/logs/LogsView';
 import { HelpView } from './features/help/HelpView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
-  const { socket, slaves, config, errorConfig, logs, stats } = useModbusSocket();
+  const { socket, slaves, templates, config, errorConfig, logs, stats } = useModbusSocket();
   const [selectedUnitId, setSelectedUnitId] = useState(1);
   const location = useLocation();
   
@@ -42,6 +43,21 @@ function AppContent() {
     setNewSlaveUnitId(prev => prev + 1);
   };
 
+  const handleApplyTemplate = (unitId: number, templateId: string) => {
+    const template = templates.find(t => t.id === templateId);
+    if (!template) return;
+
+    // Apply tags to slave
+    socket?.emit('update-tags', { unitId, tags: template.tags });
+
+    // Apply initial values if any
+    Object.entries(template.initialValues || {}).forEach(([key, value]) => {
+      const [type, addressStr] = key.split(':');
+      const address = parseInt(addressStr);
+      socket?.emit('update-register', { unitId, type, address, value });
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#050505] text-zinc-200 font-sans selection:bg-emerald-500/30">
       {/* Sidebar */}
@@ -60,6 +76,7 @@ function AppContent() {
           <SidebarItem icon={LayoutDashboard} label="仪表盘" to="/dashboard" />
           <SidebarItem icon={Database} label="数据存储" to="/datastore" />
           <SidebarItem icon={Zap} label="动态仿真" to="/simulation" />
+          <SidebarItem icon={LayoutTemplate} label="资产模板" to="/templates" />
           <SidebarItem icon={History} label="系统日志" to="/logs" />
           <SidebarItem icon={Terminal} label="API 控制台" to="/api-console" />
           <SidebarItem icon={Settings} label="系统设置" to="/settings" />
@@ -128,6 +145,16 @@ function AppContent() {
                   />
                 </motion.div>
               } />
+              <Route path="/templates" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <TemplateManager 
+                    templates={templates}
+                    slaves={slaves}
+                    onUpdateTemplates={(updatedTemplates) => socket?.emit('update-templates', updatedTemplates)}
+                    onApplyTemplate={handleApplyTemplate}
+                  />
+                </motion.div>
+              } />
               <Route path="/logs" element={
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="h-[calc(100vh-12rem)]">
                   <LogsView logs={logs} />
@@ -139,6 +166,7 @@ function AppContent() {
                     <SettingsView 
                       config={config} 
                       slaves={slaves}
+                      templates={templates}
                       onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
                       onImportConfig={(fullConfig) => socket?.emit('import-config', fullConfig)}
                     />

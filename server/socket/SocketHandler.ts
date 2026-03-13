@@ -44,6 +44,7 @@ export class SocketHandler {
       socket.emit('config-update', slaveManager.getConfig());
       socket.emit('error-config-update', slaveManager.getErrorConfig());
       socket.emit('logs-init', logger.getLogs());
+      socket.emit('templates-update', slaveManager.getTemplates());
       if (this.modbusServer) {
         socket.emit('modbus-stats', this.modbusServer.getStats());
       }
@@ -90,6 +91,12 @@ export class SocketHandler {
         logger.info('Socket', `Update tags: Unit ${unitId}, Tags count ${tags.length}`);
         slaveManager.updateTags(unitId, tags);
         this.broadcastUpdate();
+      });
+
+      socket.on('update-templates', (templates) => {
+        logger.info('Socket', `Update templates: Count ${templates.length}`);
+        slaveManager.updateTemplates(templates);
+        this.io.emit('templates-update', slaveManager.getTemplates());
       });
 
       socket.on('create-snapshot', ({ unitId, name }) => {

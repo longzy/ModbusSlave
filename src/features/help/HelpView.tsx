@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard, ChevronRight, History, Activity, Monitor, MousePointer2 } from 'lucide-react';
+import { BookOpen, Terminal, Cpu, Network, Code2, Zap, Database, LayoutDashboard, ChevronRight, History, Activity, Monitor, MousePointer2, LayoutTemplate, Tag as TagIcon } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 
 export const HelpView = () => {
@@ -10,6 +10,7 @@ export const HelpView = () => {
     { id: 'quick-start', label: '快速开始', icon: Zap },
     { id: 'features', label: '功能模块', icon: LayoutDashboard },
     { id: 'monitoring', label: '监控与视图', icon: Activity },
+    { id: 'templates', label: '资产模板与分组', icon: LayoutTemplate },
     { id: 'scripting', label: '脚本化仿真 (高级)', icon: Code2 },
     { id: 'rtu-mode', label: 'RTU 模式', icon: Network },
     { id: 'headless', label: 'Headless 模式', icon: Terminal },
@@ -194,6 +195,49 @@ export const HelpView = () => {
                       <li><strong>独立标签页</strong>：切换从站时，会自动恢复该从站上次查看的数据类型（如：线圈）。</li>
                       <li><strong>地址范围</strong>：系统会记住每个从站您最关注的起始地址和显示长度。</li>
                       <li><strong>解析配置</strong>：每个从站的端序（Endian）和数据类型解析设置均被独立保存。</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeSection === 'templates' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+              <h3 className="text-2xl font-bold text-emerald-400 flex items-center gap-2 mb-6">
+                <LayoutTemplate size={24} /> 资产模板与标签分组
+              </h3>
+              <div className="grid grid-cols-1 gap-6">
+                <div className="flex gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <div className="p-4 bg-blue-500/10 text-blue-400 rounded-xl h-fit shrink-0">
+                    <LayoutTemplate size={28} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-zinc-200">资产模板 (Asset Templates)</h4>
+                    <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
+                      在复杂的工业场景中，一个从站可能代表一台拥有数百个参数的复杂设备。资产模板允许您将一组寄存器配置（标签名、地址、类型、分组）定义为“标准模板”，实现一键批量部署。
+                    </p>
+                    <ul className="mt-3 space-y-1 text-sm text-zinc-500 list-disc list-inside">
+                      <li><strong>快速创建</strong>：支持从现有从站一键提取配置生成模板。</li>
+                      <li><strong>批量部署</strong>：将标准模板（如：标准电机、温控器）应用到多个从站，确保配置一致性。</li>
+                      <li><strong>标准化管理</strong>：统一管理设备参数模型，减少重复配置工作。</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="flex gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <div className="p-4 bg-emerald-500/10 text-emerald-400 rounded-xl h-fit shrink-0">
+                    <TagIcon size={28} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-zinc-200">标签分组 (Tag Grouping)</h4>
+                    <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
+                      支持将寄存器按功能（如“动力系统”、“温控系统”）进行逻辑分组，解决扁平化列表查找困难的问题。
+                    </p>
+                    <ul className="mt-3 space-y-1 text-sm text-zinc-500 list-disc list-inside">
+                      <li><strong>逻辑分类</strong>：为每个标签设置 Group 属性，实现参数的结构化管理。</li>
+                      <li><strong>分组过滤</strong>：在数据存储视图中，可以通过分组下拉框快速筛选特定功能的参数。</li>
+                      <li><strong>可视化增强</strong>：分组信息在表格中以醒目的标签形式展示，提高辨识度。</li>
                     </ul>
                   </div>
                 </div>
