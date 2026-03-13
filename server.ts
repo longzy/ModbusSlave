@@ -5,10 +5,10 @@ import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { ModbusServer } from './server/modbus/ModbusServer';
-import { SimulationEngine } from './server/simulation/SimulationEngine';
-import { SocketHandler } from './server/socket/SocketHandler';
-import { slaveManager } from './server/state/SlaveManager';
+import { ModbusServer } from './src/server/modbus/ModbusServer';
+import { SimulationEngine } from './src/server/simulation/SimulationEngine';
+import { SocketHandler } from './src/server/socket/SocketHandler';
+import { slaveManager } from './src/server/state/SlaveManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

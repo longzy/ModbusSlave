@@ -1,4 +1,4 @@
-import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../src/types/modbus';
+import { SlaveData, ErrorConfig, GlobalConfig, ProtocolType, RTUConfig, FullConfig } from '../../types/modbus';
 
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
