@@ -1,6 +1,6 @@
 import Modbus from 'jsmodbus';
 import { Server as NetServer } from 'net';
-import ModbusRTU from 'modbus-serial';
+import { SerialPort } from 'serialport';
 import { slaveManager } from '../state/SlaveManager';
 import { logger } from '../utils/Logger';
 
@@ -9,6 +9,7 @@ export class ModbusServer {
   private netServer?: NetServer;
   private modbusTcpServer?: any;
   private modbusRtuServer?: any;
+  private serialPort?: SerialPort;
   private onDataChange: () => void;
 
   constructor(onDataChange: () => void) {
@@ -37,6 +38,11 @@ export class ModbusServer {
     if (this.modbusRtuServer) {
       this.modbusRtuServer = undefined;
       logger.info('ModbusServer', 'RTU Server stopped');
+    }
+    if (this.serialPort) {
+      this.serialPort.close();
+      this.serialPort = undefined;
+      logger.info('ModbusServer', 'Serial Port closed');
     }
   }
 
@@ -131,17 +137,14 @@ export class ModbusServer {
     };
 
     try {
-      // @ts-ignore
-      const RTUServer = ModbusRTU.ServerRTU || (ModbusRTU as any).default?.ServerRTU;
-      if (!RTUServer) {
-        throw new Error('Could not find ServerRTU in modbus-serial package');
-      }
-      this.modbusRtuServer = new RTUServer(config.path, {
+      this.serialPort = new SerialPort({
+        path: config.path,
         baudRate: config.baudRate,
         dataBits: config.dataBits,
         stopBits: config.stopBits,
         parity: config.parity
-      }, vector);
+      });
+      this.modbusRtuServer = new Modbus.server.RTU(this.serialPort, vector);
     } catch (e: any) {
       logger.error('ModbusServer', `Failed to start RTU Server: ${e.message}`);
     }
