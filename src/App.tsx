@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 
 // Hooks
@@ -15,6 +15,7 @@ import { SimulationView } from './features/simulation/SimulationView';
 import { SettingsView } from './features/settings/SettingsView';
 import { LogsView } from './features/logs/LogsView';
 import { HelpView } from './features/help/HelpView';
+import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 export default function App() {
   const { socket, slaves, config, errorConfig, logs } = useModbusSocket();
@@ -58,6 +59,7 @@ export default function App() {
           <SidebarItem icon={Database} label="数据存储" active={activeTab === 'datastore'} onClick={() => setActiveTab('datastore')} />
           <SidebarItem icon={Zap} label="动态仿真" active={activeTab === 'simulation'} onClick={() => setActiveTab('simulation')} />
           <SidebarItem icon={History} label="系统日志" active={activeTab === 'logs'} onClick={() => setActiveTab('logs')} />
+          <SidebarItem icon={Terminal} label="API 控制台" active={activeTab === 'api-console'} onClick={() => setActiveTab('api-console')} />
           <SidebarItem icon={Settings} label="系统设置" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
           <SidebarItem icon={BookOpen} label="使用帮助" active={activeTab === 'help'} onClick={() => setActiveTab('help')} />
         </nav>
@@ -113,6 +115,11 @@ export default function App() {
                   onUpdateConfig={(newConfig) => socket?.emit('update-config', newConfig)}
                   onImportConfig={(fullConfig) => socket?.emit('import-config', fullConfig)}
                 />
+              </div>
+            )}
+            {activeTab === 'api-console' && (
+              <div key="api-console">
+                <ApiConsoleView />
               </div>
             )}
             {activeTab === 'help' && (
