@@ -19,7 +19,8 @@ export class SlaveManager {
       parity: 'none'
     },
     error: { enabled: false, errorCode: 0x01 },
-    stress: { enabled: false, jitterMin: 0, jitterMax: 500, disconnectChance: 0, packetLossChance: 0, fragmentationChance: 0 }
+    stress: { enabled: false, jitterType: 'uniform', jitterMin: 0, jitterMax: 500, disconnectChance: 0, packetLossChance: 0, fragmentationChance: 0, burstLossSize: 0, burstLossFrequency: 0 },
+    presets: []
   };
 
   private saveTimeout: NodeJS.Timeout | null = null;
@@ -261,6 +262,9 @@ export class SlaveManager {
     }
     if (newConfig.stress) {
       Object.assign(this.config.stress, newConfig.stress);
+    }
+    if (newConfig.presets) {
+      this.config.presets = newConfig.presets;
     }
     if (newConfig.rtu) {
       Object.assign(this.config.rtu, newConfig.rtu);

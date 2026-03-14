@@ -20,12 +20,19 @@ export interface StressConfig {
   fragmentationChance: number; // 0-100
 }
 
+export interface Preset {
+  id: string;
+  name: string;
+  config: StressConfig;
+}
+
 export interface GlobalConfig {
   protocol: ProtocolType;
   tcpPort: number;
   rtu: RTUConfig;
   error: ErrorConfig;
   stress: StressConfig;
+  presets: Preset[];
 }
 
 export interface SimulationRule {
