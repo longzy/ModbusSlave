@@ -100,6 +100,81 @@ export class ModbusServer {
           return;
         }
       }
+      
+      // Intercept socket.emit for incoming packet loss and fragmentation
+      const originalEmit = socket.emit.bind(socket);
+      (socket as any).emit = function(event: string | symbol, ...args: any[]) {
+        if (event === 'data') {
+          const data = args[0] as Buffer;
+          const currentConfig = slaveManager.getConfig();
+          if (currentConfig.stress.enabled) {
+            // Packet Loss (Incoming)
+            if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
+              logger.warn('Stress', `Dropping incoming packet from ${socket.remoteAddress}`);
+              return false; // Stop emission
+            }
+
+            // Fragmentation (Incoming)
+            if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
+              if (Buffer.isBuffer(data) && data.length > 1) {
+                logger.warn('Stress', `Fragmenting incoming packet from ${socket.remoteAddress}`);
+                const splitPoint = Math.max(1, Math.floor(data.length / 2));
+                const chunk1 = data.subarray(0, splitPoint);
+                const chunk2 = data.subarray(splitPoint);
+                
+                originalEmit('data', chunk1);
+                setTimeout(() => {
+                  if (!socket.destroyed) {
+                    originalEmit('data', chunk2);
+                  }
+                }, Math.random() * 50 + 10); // 10-60ms delay
+                return true;
+              }
+            }
+          }
+        }
+        return originalEmit(event, ...args);
+      };
+
+      // Intercept socket.write for outgoing packet loss and fragmentation
+      const originalWrite = socket.write.bind(socket);
+      (socket as any).write = function(chunk: any, encodingOrCb?: any, cb?: any) {
+        const currentConfig = slaveManager.getConfig();
+        const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb;
+        const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
+
+        if (currentConfig.stress.enabled) {
+          // Packet Loss
+          if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
+            logger.warn('Stress', `Dropping packet to ${socket.remoteAddress}`);
+            if (callback) callback();
+            return true;
+          }
+
+          // Fragmentation
+          if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
+            logger.warn('Stress', `Fragmenting packet to ${socket.remoteAddress}`);
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding as BufferEncoding);
+            
+            if (buffer.length > 1) {
+              const splitPoint = Math.max(1, Math.floor(buffer.length / 2));
+              const chunk1 = buffer.subarray(0, splitPoint);
+              const chunk2 = buffer.subarray(splitPoint);
+              
+              originalWrite(chunk1);
+              setTimeout(() => {
+                if (!socket.destroyed) {
+                  originalWrite(chunk2, callback);
+                }
+              }, Math.random() * 50 + 10); // 10-60ms delay
+              return true;
+            }
+          }
+        }
+        
+        return originalWrite(chunk, encodingOrCb, cb);
+      };
+
       logger.info('ModbusServer', `New TCP connection from ${socket.remoteAddress}`);
     });
 
@@ -146,57 +221,77 @@ export class ModbusServer {
   private startRtu(config: any) {
     logger.info('ModbusServer', `Starting RTU Server on ${config.path} (${config.baudRate}bps)`);
     
+    const wrapCallback = (cb: any) => {
+      return async (...args: any[]) => {
+        const currentConfig = slaveManager.getConfig();
+        if (currentConfig.stress.enabled) {
+          if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
+            logger.warn('Stress', `Dropping RTU response`);
+            return; // Drop packet
+          }
+          await this.applyStress();
+        }
+        cb(...args);
+      };
+    };
+
     const vector = {
       getHoldingRegister: (addr: number, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.debug('ModbusRTU', `Read Holding Register: Unit ${unitId}, Addr ${addr}`);
         const exc = this.checkException(unitId, addr);
         if (exc !== null) {
           logger.error('ModbusRTU', `Simulated Exception ${exc} for Unit ${unitId} at Addr ${addr}`);
-          return cb(new Error('Simulated Exception ' + exc));
+          return wrappedCb(new Error('Simulated Exception ' + exc));
         }
         
         const slave = slaveManager.getSlave(unitId);
-        if (!slave) return cb(new Error('Invalid Unit ID'));
+        if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
         
         const val = (slave.holdingRegisters as number[])[addr] || 0;
-        cb(null, val);
+        wrappedCb(null, val);
       },
       getInputRegister: (addr: number, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.debug('ModbusRTU', `Read Input Register: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
-        if (!slave) return cb(new Error('Invalid Unit ID'));
+        if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
         const val = (slave.inputRegisters as number[])[addr] || 0;
-        cb(null, val);
+        wrappedCb(null, val);
       },
       setRegister: (addr: number, value: number, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.info('ModbusRTU', `Write Register: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
           (slave.holdingRegisters as number[])[addr] = value;
           this.onDataChange();
         }
-        cb(null);
+        wrappedCb(null);
       },
       getCoil: (addr: number, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.debug('ModbusRTU', `Read Coil: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
-        if (!slave) return cb(new Error('Invalid Unit ID'));
-        cb(null, (slave.coils as number[])[addr] ? true : false);
+        if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
+        wrappedCb(null, (slave.coils as number[])[addr] ? true : false);
       },
       getDiscreteInput: (addr: number, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.debug('ModbusRTU', `Read Discrete Input: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
-        if (!slave) return cb(new Error('Invalid Unit ID'));
-        cb(null, (slave.discreteInputs as number[])[addr] ? true : false);
+        if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
+        wrappedCb(null, (slave.discreteInputs as number[])[addr] ? true : false);
       },
       setCoil: (addr: number, value: boolean, unitId: number, cb: any) => {
+        const wrappedCb = wrapCallback(cb);
         logger.info('ModbusRTU', `Write Coil: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
           (slave.coils as number[])[addr] = value ? 1 : 0;
           this.onDataChange();
         }
-        cb(null);
+        wrappedCb(null);
       }
     };
 

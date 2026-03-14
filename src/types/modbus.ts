@@ -13,6 +13,8 @@ export interface StressConfig {
   jitterMin: number;
   jitterMax: number;
   disconnectChance: number; // 0-100
+  packetLossChance: number; // 0-100
+  fragmentationChance: number; // 0-100
 }
 
 export interface GlobalConfig {

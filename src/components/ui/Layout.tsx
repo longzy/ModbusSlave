@@ -4,12 +4,14 @@ import { NavLink } from 'react-router-dom';
 export const Card = ({ children, title, subtitle, action }: any) => (
   <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
     {(title || action) && (
-      <div className="px-6 py-4 border-b border-zinc-800 flex justify-between items-center">
-        <div>
-          <h3 className="text-zinc-100 font-semibold">{title}</h3>
-          {subtitle && <p className="text-zinc-500 text-xs mt-0.5">{subtitle}</p>}
+      <div className="px-6 py-4 border-b border-zinc-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+        <div className="shrink-0">
+          <h3 className="text-zinc-100 font-semibold whitespace-nowrap">{title}</h3>
+          {subtitle && <p className="text-zinc-500 text-xs mt-0.5 whitespace-nowrap">{subtitle}</p>}
         </div>
-        {action}
+        <div className="w-full sm:w-auto flex flex-wrap sm:justify-end gap-3">
+          {action}
+        </div>
       </div>
     )}
     <div className="p-6">{children}</div>

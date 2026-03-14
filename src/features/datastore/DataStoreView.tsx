@@ -519,7 +519,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
           title={tabs.find(t => t.id === activeTab)?.label || ''} 
           subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
           action={
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 <button
                   onClick={() => setIsBatchMenuOpen(!isBatchMenuOpen)}

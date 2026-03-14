@@ -271,6 +271,26 @@ export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImpo
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
                 />
               </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">丢包率 (%)</label>
+                <input 
+                  type="number"
+                  min="0" max="100"
+                  value={config.stress.packetLossChance ?? 0}
+                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, packetLossChance: parseInt(e.target.value) || 0 } })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">粘包/断包概率 (%)</label>
+                <input 
+                  type="number"
+                  min="0" max="100"
+                  value={config.stress.fragmentationChance ?? 0}
+                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, fragmentationChance: parseInt(e.target.value) || 0 } })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                />
+              </div>
             </div>
           </div>
         </Card>

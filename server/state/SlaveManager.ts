@@ -19,7 +19,7 @@ export class SlaveManager {
       parity: 'none'
     },
     error: { enabled: false, errorCode: 0x01 },
-    stress: { enabled: false, jitterMin: 0, jitterMax: 500, disconnectChance: 0 }
+    stress: { enabled: false, jitterMin: 0, jitterMax: 500, disconnectChance: 0, packetLossChance: 0, fragmentationChance: 0 }
   };
 
   private saveTimeout: NodeJS.Timeout | null = null;
