@@ -1,17 +1,49 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Play, Pause, Plus, Trash2, Zap, Code2, AlertTriangle } from 'lucide-react';
+import { Play, Pause, Plus, Trash2, Zap, Code2, AlertTriangle, Terminal, Activity } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, SimulationRule } from '../../types/modbus';
+import { ScriptLogEntry } from '../../hooks/useModbusSocket';
+import Editor, { useMonaco } from '@monaco-editor/react';
 
 interface SimulationViewProps {
   slave: SlaveData;
+  scriptLogs?: ScriptLogEntry[];
   onToggle: (running: boolean) => void;
   onUpdateRules: (rules: SimulationRule[]) => void;
 }
 
-export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationViewProps) => {
+export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules }: SimulationViewProps) => {
   const [newRule, setNewRule] = useState<Partial<SimulationRule>>({ type: 'increment', address: 0, step: 1 });
+  const monaco = useMonaco();
+  const logsContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (monaco) {
+      // @ts-ignore
+      monaco.languages.typescript.javascriptDefaults.addExtraLib(`
+        /** 保持寄存器 (Holding Registers) 数组 */
+        declare var H: number[];
+        /** 输入寄存器 (Input Registers) 数组 */
+        declare var I: number[];
+        /** 线圈 (Coils) 数组 */
+        declare var C: number[];
+        /** 离散输入 (Discrete Inputs) 数组 */
+        declare var D: number[];
+        declare var console: {
+          log(...data: any[]): void;
+        };
+      `, 'modbus.d.ts');
+    }
+  }, [monaco]);
+
+  const slaveLogs = scriptLogs.filter(log => log.slaveId === slave.unitId);
+
+  useEffect(() => {
+    if (logsContainerRef.current) {
+      logsContainerRef.current.scrollTop = logsContainerRef.current.scrollHeight;
+    }
+  }, [slaveLogs]);
 
   const addRule = () => {
     const rule: SimulationRule = {
@@ -61,7 +93,7 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-1 space-y-6">
           <Card title="添加新规则" subtitle="定义数据行为">
             <div className="space-y-4">
               <div>
@@ -178,13 +210,23 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                     示例: <code className="text-zinc-400">if (H[0] &gt; 100) H[1] = 1;</code><br/>
                     联动: <code className="text-zinc-400">H[2] = H[0] * 0.1 + H[1];</code>
                   </div>
-                  <textarea 
-                    rows={5}
-                    value={newRule.script || ''}
-                    onChange={(e) => setNewRule({...newRule, script: e.target.value})}
-                    placeholder="if (H[0] > 100) { H[1] = 1; }"
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 custom-scrollbar"
-                  />
+                  <div className="h-48 border border-zinc-800 rounded-lg overflow-hidden">
+                    <Editor
+                      height="100%"
+                      defaultLanguage="javascript"
+                      theme="vs-dark"
+                      value={newRule.script || ''}
+                      onChange={(value) => setNewRule({...newRule, script: value || ''})}
+                      options={{
+                        minimap: { enabled: false },
+                        fontSize: 12,
+                        lineNumbers: 'off',
+                        scrollBeyondLastLine: false,
+                        wordWrap: 'on',
+                        padding: { top: 8, bottom: 8 },
+                      }}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -225,6 +267,24 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
                 <Plus size={18} />
                 添加规则
               </button>
+            </div>
+          </Card>
+
+          <Card title="虚拟控制台" subtitle="实时输出脚本日志">
+            <div 
+              ref={logsContainerRef}
+              className="h-64 overflow-y-auto font-mono text-xs p-3 bg-zinc-950 rounded-lg border border-zinc-900 space-y-1 custom-scrollbar"
+            >
+              {slaveLogs.length === 0 ? (
+                <div className="text-zinc-600 italic">等待日志输出...</div>
+              ) : (
+                slaveLogs.map((log, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <span className="text-zinc-500 shrink-0">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
+                    <span className="text-zinc-300 break-all">{log.message}</span>
+                  </div>
+                ))
+              )}
             </div>
           </Card>
         </div>
@@ -285,5 +345,3 @@ export const SimulationView = ({ slave, onToggle, onUpdateRules }: SimulationVie
     </motion.div>
   );
 };
-
-import { Activity } from 'lucide-react';

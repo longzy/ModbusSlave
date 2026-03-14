@@ -18,6 +18,12 @@ export interface ModbusStats {
   totalRequests: number;
 }
 
+export interface ScriptLogEntry {
+  slaveId: number;
+  message: string;
+  timestamp: string;
+}
+
 export function useModbusSocket() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [slaves, setSlaves] = useState<SlaveData[]>([]);
@@ -25,6 +31,7 @@ export function useModbusSocket() {
   const [config, setConfig] = useState<GlobalConfig | null>(null);
   const [errorConfig, setErrorConfig] = useState<ErrorConfig>({ enabled: false, errorCode: 1 });
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [scriptLogs, setScriptLogs] = useState<ScriptLogEntry[]>([]);
   const [stats, setStats] = useState<ModbusStats>({
     connectedClients: 0,
     reqsPerSecond: 0,
@@ -58,6 +65,10 @@ export function useModbusSocket() {
       setLogs(prev => [...prev.slice(-999), log]);
     });
 
+    newSocket.on('script-log', (log: ScriptLogEntry) => {
+      setScriptLogs(prev => [...prev.slice(-99), log]);
+    });
+
     newSocket.on('modbus-stats', (newStats: ModbusStats) => {
       setStats(newStats);
     });
@@ -71,5 +82,5 @@ export function useModbusSocket() {
     };
   }, []);
 
-  return { socket, slaves, templates, config, errorConfig, logs, stats };
+  return { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats };
 }

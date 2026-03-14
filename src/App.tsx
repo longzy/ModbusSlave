@@ -21,7 +21,7 @@ import { HelpView } from './features/help/HelpView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
-  const { socket, slaves, templates, config, errorConfig, logs, stats } = useModbusSocket();
+  const { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats } = useModbusSocket();
   const [selectedUnitId, setSelectedUnitId] = useState(1);
   const location = useLocation();
   
@@ -140,6 +140,7 @@ function AppContent() {
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <SimulationView 
                     slave={activeSlave} 
+                    scriptLogs={scriptLogs}
                     onToggle={(running) => socket?.emit('toggle-simulation', { unitId: selectedUnitId, running })}
                     onUpdateRules={(rules) => socket?.emit('update-rules', { unitId: selectedUnitId, rules })}
                   />

@@ -49,7 +49,7 @@ export const LogsView = ({ logs }: LogsViewProps) => {
       15: 'Write Multiple Coils (0x0F)',
       16: 'Write Multiple Registers (0x10)',
     };
-    return names[code] || `Unknown (${code})`;
+    return names[code] || `Unknown (0x${code.toString(16).toUpperCase().padStart(2, '0')})`;
   };
 
   return (
@@ -170,8 +170,29 @@ export const LogsView = ({ logs }: LogsViewProps) => {
                             <Info size={10} />
                             <span className="text-[9px] uppercase">原始报文摘要</span>
                           </div>
-                          <code className="text-[10px] text-zinc-500 break-all">
-                            {log.details.protocol === 'TCP' ? '[MBAP Header] [PDU]' : '[Unit ID] [PDU] [CRC]'}
+                          <code className="text-[10px] text-zinc-500 break-all flex flex-wrap gap-1">
+                            {log.details.protocol === 'TCP' ? (
+                              <>
+                                <span className="text-zinc-600" title="Transaction ID (2 bytes) | Protocol ID (2 bytes) | Length (2 bytes) | Unit ID (1 byte)">[MBAP Header]</span>
+                                <span className="text-blue-500" title="Function Code (1 byte)">[{log.details.functionCode.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-amber-500" title="Data">
+                                  [{log.details.address.toString(16).padStart(4, '0')} 
+                                  {log.details.quantity !== undefined ? ` ${log.details.quantity.toString(16).padStart(4, '0')}` : ''}
+                                  {log.details.value !== undefined ? ` ${log.details.value.toString(16).padStart(4, '0')}` : ''}]
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-emerald-500" title="Unit ID (1 byte)">[{log.details.unitId.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-blue-500" title="Function Code (1 byte)">[{log.details.functionCode.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-amber-500" title="Data">
+                                  [{log.details.address.toString(16).padStart(4, '0')} 
+                                  {log.details.quantity !== undefined ? ` ${log.details.quantity.toString(16).padStart(4, '0')}` : ''}
+                                  {log.details.value !== undefined ? ` ${log.details.value.toString(16).padStart(4, '0')}` : ''}]
+                                </span>
+                                <span className="text-zinc-600" title="CRC (2 bytes)">[CRC]</span>
+                              </>
+                            )}
                           </code>
                         </div>
                       </div>

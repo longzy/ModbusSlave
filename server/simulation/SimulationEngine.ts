@@ -5,9 +5,11 @@ import { logger } from '../utils/Logger';
 export class SimulationEngine {
   private interval: NodeJS.Timeout | null = null;
   private onUpdate: () => void;
+  private onLog: (slaveId: number, message: string) => void;
 
-  constructor(onUpdate: () => void) {
+  constructor(onUpdate: () => void, onLog: (slaveId: number, message: string) => void) {
     this.onUpdate = onUpdate;
+    this.onLog = onLog;
   }
 
   public start() {
@@ -40,11 +42,20 @@ export class SimulationEngine {
                 const I = slave.inputRegisters;
                 const C = slave.coils;
                 const D = slave.discreteInputs;
-                const fn = new Function('H', 'I', 'C', 'D', rule.script);
-                fn(H, I, C, D);
+                
+                const customConsole = {
+                  log: (...args: any[]) => {
+                    const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+                    this.onLog(slave.unitId, msg);
+                  }
+                };
+
+                const fn = new Function('H', 'I', 'C', 'D', 'console', rule.script);
+                fn(H, I, C, D, customConsole);
                 changed = true;
               } catch (err: any) {
                 logger.error('SimulationEngine', `Script error on slave ${slave.unitId}: ${err.message}`);
+                this.onLog(slave.unitId, `Error: ${err.message}`);
               }
             }
             

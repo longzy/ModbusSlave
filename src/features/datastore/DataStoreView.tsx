@@ -55,7 +55,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
   const [dataLength, setDataLength] = useState<number>(100);
   
   // Trend Chart State
-  const [watchedAddress, setWatchedAddress] = useState<number | null>(null);
+  const [watchedAddresses, setWatchedAddresses] = useState<number[]>([]);
   const [history, setHistory] = useState<Record<number, { time: string, value: number }[]>>({});
 
   // Data Type Settings
@@ -87,26 +87,33 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
 
   // Update history when slave data changes
   React.useEffect(() => {
-    if (watchedAddress === null) return;
+    if (watchedAddresses.length === 0) return;
     
     const isRegister = activeTab === 'holding' || activeTab === 'input';
-    if (!isRegister) return;
-
-    const raw = activeTab === 'holding' ? slave.holdingRegisters : slave.inputRegisters;
-    const parsed = parseRegisters(raw, dataType, endianness);
-    const step = ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
-    const index = Math.floor(watchedAddress / step);
-    const value = parsed[index];
-
-    if (typeof value === 'number') {
-      setHistory(prev => {
-        const addrHistory = prev[watchedAddress] || [];
-        const newEntry = { time: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }), value };
-        const updatedHistory = [...addrHistory, newEntry].slice(-20); // Keep last 20 points
-        return { ...prev, [watchedAddress]: updatedHistory };
+    const raw = activeTab === 'holding' ? slave.holdingRegisters : 
+                activeTab === 'input' ? slave.inputRegisters :
+                activeTab === 'coil' ? slave.coils : slave.discreteInputs;
+                
+    const parsed = isRegister ? parseRegisters(raw as number[], dataType, endianness) : raw;
+    const step = isRegister && ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
+    
+    setHistory(prev => {
+      const next = { ...prev };
+      const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      
+      watchedAddresses.forEach(addr => {
+        const index = Math.floor(addr / step);
+        const value = parsed[index];
+        if (typeof value === 'number') {
+          const addrHistory = next[addr] || [];
+          const newEntry = { time, value };
+          next[addr] = [...addrHistory, newEntry].slice(-20); // Keep last 20 points
+        }
       });
-    }
-  }, [slave, watchedAddress, activeTab, dataType, endianness]);
+      
+      return next;
+    });
+  }, [slave, watchedAddresses, activeTab, dataType, endianness]);
 
   const filteredData = useMemo(() => {
     let data: any[] = [];
@@ -440,7 +447,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
       )}
 
       <AnimatePresence>
-        {watchedAddress !== null && (
+        {watchedAddresses.length > 0 && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -448,17 +455,33 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
             className="overflow-hidden"
           >
             <Card 
-              title={`实时趋势: 地址 ${watchedAddress}`} 
-              subtitle={`数据类型: ${dataType} | 采样点: ${history[watchedAddress]?.length || 0}`}
+              title={`实时趋势: 多地址对比`} 
+              subtitle={`数据类型: ${dataType} | 监控点数: ${watchedAddresses.length}`}
               action={
-                <button onClick={() => setWatchedAddress(null)} className="p-1 hover:bg-zinc-800 rounded">
+                <button onClick={() => setWatchedAddresses([])} className="p-1 hover:bg-zinc-800 rounded">
                   <X size={16} className="text-zinc-500" />
                 </button>
               }
             >
               <div className="h-64 w-full mt-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ReLineChart data={history[watchedAddress] || []}>
+                  <ReLineChart data={
+                    // Merge history data from all watched addresses into a single array based on time
+                    Object.values(history).reduce((acc: any[], curr) => {
+                      curr.forEach(point => {
+                        const existing = acc.find(p => p.time === point.time);
+                        if (existing) {
+                          // Find which address this value belongs to
+                          const addr = Object.keys(history).find(k => history[Number(k)].some(p => p.time === point.time && p.value === point.value));
+                          if (addr) existing[addr] = point.value;
+                        } else {
+                          const addr = Object.keys(history).find(k => history[Number(k)].some(p => p.time === point.time && p.value === point.value));
+                          if (addr) acc.push({ time: point.time, [addr]: point.value });
+                        }
+                      });
+                      return acc.sort((a, b) => a.time.localeCompare(b.time));
+                    }, [])
+                  }>
                     <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
                     <XAxis 
                       dataKey="time" 
@@ -466,6 +489,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                       fontSize={10} 
                       tickLine={false} 
                       axisLine={false}
+                      allowDuplicatedCategory={false}
                     />
                     <YAxis 
                       stroke="#4b5563" 
@@ -476,18 +500,27 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                     />
                     <Tooltip 
                       contentStyle={{ backgroundColor: '#09090b', border: '1px solid #27272a', borderRadius: '8px' }}
-                      itemStyle={{ color: '#10b981', fontSize: '12px' }}
+                      itemStyle={{ fontSize: '12px' }}
                       labelStyle={{ color: '#71717a', fontSize: '10px', marginBottom: '4px' }}
                     />
-                    <Line 
-                      type="monotone" 
-                      dataKey="value" 
-                      stroke="#10b981" 
-                      strokeWidth={2} 
-                      dot={{ r: 3, fill: '#10b981', strokeWidth: 0 }}
-                      activeDot={{ r: 5, strokeWidth: 0 }}
-                      animationDuration={300}
-                    />
+                    {watchedAddresses.map((addr, index) => {
+                      const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
+                      const color = colors[index % colors.length];
+                      return (
+                        <Line 
+                          key={addr}
+                          type="monotone" 
+                          dataKey={addr.toString()} 
+                          name={`地址 ${addr}`}
+                          stroke={color} 
+                          strokeWidth={2} 
+                          dot={{ r: 3, fill: color, strokeWidth: 0 }}
+                          activeDot={{ r: 5, strokeWidth: 0 }}
+                          animationDuration={300}
+                          connectNulls={true}
+                        />
+                      );
+                    })}
                   </ReLineChart>
                 </ResponsiveContainer>
               </div>
@@ -691,7 +724,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                     {filteredData.map((reg) => (
                       <tr 
                         key={reg.address} 
-                        className={`hover:bg-zinc-800/30 transition-colors group cursor-pointer ${watchedAddress === reg.address ? 'bg-emerald-500/5' : ''}`}
+                        className={`hover:bg-zinc-800/30 transition-colors group cursor-pointer ${watchedAddresses.includes(reg.address) ? 'bg-emerald-500/5' : ''}`}
                         onClick={() => {
                           if (activeTab === 'input') return;
                           setEditingCell({ type: activeTab, address: reg.address });
@@ -797,10 +830,14 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              setWatchedAddress(reg.address === watchedAddress ? null : reg.address);
+                              setWatchedAddresses(prev => 
+                                prev.includes(reg.address) 
+                                  ? prev.filter(a => a !== reg.address)
+                                  : [...prev, reg.address]
+                              );
                             }}
                             className={`p-2 rounded-lg transition-all ${
-                              watchedAddress === reg.address 
+                              watchedAddresses.includes(reg.address) 
                                 ? 'bg-emerald-500 text-black' 
                                 : 'text-zinc-500 hover:bg-zinc-800 hover:text-white'
                             }`}
@@ -840,9 +877,30 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                       </div>
                     )}
                     
+                    {/* Watch Trigger */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setWatchedAddresses(prev => 
+                          prev.includes(item.address) 
+                            ? prev.filter(a => a !== item.address)
+                            : [...prev, item.address]
+                        );
+                      }}
+                      className={`absolute top-1 left-1 p-1 rounded transition-opacity ${
+                        watchedAddresses.includes(item.address) 
+                          ? 'bg-emerald-500/20 text-emerald-400 opacity-100' 
+                          : 'bg-black/50 text-zinc-400 opacity-0 group-hover/btn:opacity-100'
+                      }`}
+                      title="查看趋势"
+                    >
+                      <LineChart size={8} />
+                    </button>
+
                     {/* Tag Edit Trigger */}
                     <button 
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setEditingTag({ type: activeTab, address: item.address });
                         setEditTagValue(item.tag?.name || '');
                       }}

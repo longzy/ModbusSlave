@@ -30,7 +30,12 @@ async function startServer() {
   const modbusServer = new ModbusServer(broadcast);
   socketHandler.setModbusServer(modbusServer);
   
-  const simulationEngine = new SimulationEngine(broadcast);
+  const simulationEngine = new SimulationEngine(
+    broadcast,
+    (slaveId, message) => {
+      io.emit('script-log', { slaveId, message, timestamp: new Date().toISOString() });
+    }
+  );
   simulationEngine.start();
 
   // --- REST API for Headless / Automated Testing ---
