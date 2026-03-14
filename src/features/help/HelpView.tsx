@@ -282,6 +282,27 @@ export const HelpView = () => {
                 </Card>
 
                 <div className="space-y-4 mt-8">
+                  <h4 className="text-lg font-bold text-zinc-200">联动仿真 (Multi-Slave Linkage)</h4>
+                  <p className="text-sm text-zinc-400 leading-relaxed">
+                    通过 <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">slaveManager</code> 对象，您可以在一个从站的脚本中读取或修改其他从站的数据，实现跨设备的联动仿真。
+                  </p>
+                  <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+                    <div className="px-4 py-2 bg-zinc-800/50 border-b border-zinc-800 text-sm font-bold text-zinc-300">
+                      联动示例: 跨从站数据同步
+                    </div>
+                    <div className="p-4">
+                      <p className="text-xs text-zinc-500 mb-3">当从站 1 的寄存器 0 值改变时，自动同步到从站 2 的寄存器 0。</p>
+                      <pre className="text-sm font-mono text-emerald-400 bg-black p-4 rounded-xl overflow-x-auto">
+{`const s2 = slaveManager.getSlave(2);
+if (s2) {
+  s2.holdingRegisters[0] = H[0];
+}`}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 mt-8">
                   <h4 className="text-lg font-bold text-zinc-200">常见应用场景与示例</h4>
                   
                   <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">

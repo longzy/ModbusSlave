@@ -6,10 +6,21 @@ export class SimulationEngine {
   private interval: NodeJS.Timeout | null = null;
   private onUpdate: () => void;
   private onLog: (slaveId: number, message: string) => void;
+  private logs: { slaveId: number; message: string; timestamp: string }[] = [];
 
   constructor(onUpdate: () => void, onLog: (slaveId: number, message: string) => void) {
     this.onUpdate = onUpdate;
-    this.onLog = onLog;
+    this.onLog = (slaveId, message) => {
+      const entry = { slaveId, message, timestamp: new Date().toISOString() };
+      this.logs.push(entry);
+      if (this.logs.length > 100) this.logs.shift();
+      onLog(slaveId, message);
+    };
+  }
+
+  public getLogs(slaveId?: number) {
+    if (slaveId === undefined) return this.logs;
+    return this.logs.filter(log => log.slaveId === slaveId);
   }
 
   public start() {
@@ -50,8 +61,8 @@ export class SimulationEngine {
                   }
                 };
 
-                const fn = new Function('H', 'I', 'C', 'D', 'console', rule.script);
-                fn(H, I, C, D, customConsole);
+                const fn = new Function('H', 'I', 'C', 'D', 'console', 'slaveManager', rule.script);
+                fn(H, I, C, D, customConsole, slaveManager);
                 changed = true;
               } catch (err: any) {
                 logger.error('SimulationEngine', `Script error on slave ${slave.unitId}: ${err.message}`);

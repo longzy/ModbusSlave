@@ -49,7 +49,9 @@ export const ApiConsoleView = () => {
 
   const endpoints = [
     { method: 'GET', path: '/api/slaves', label: '获取所有从站' },
+    { method: 'GET', path: '/api/slaves/1', label: '获取从站 1 详情' },
     { method: 'GET', path: '/api/config', label: '获取全局配置' },
+    { method: 'POST', path: '/api/config', label: '更新全局配置' },
     { method: 'POST', path: '/api/slaves/1/registers', label: '写入从站 1 寄存器' },
     { method: 'POST', path: '/api/slaves/1/coils', label: '写入从站 1 线圈' },
   ];
@@ -79,7 +81,7 @@ export const ApiConsoleView = () => {
                       setPath(ep.path);
                     }}
                     className={`text-[10px] font-bold px-3 py-1.5 rounded-lg border transition-all ${
-                      path === ep.path ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      method === ep.method && path === ep.path ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                     }`}
                   >
                     {ep.label}
@@ -128,24 +130,45 @@ export const ApiConsoleView = () => {
             </div>
           </Card>
           
-          <Card title="Headless 模式说明" subtitle="自动化测试集成">
-            <div className="space-y-4">
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
-              </p>
-              <div className="bg-zinc-950 p-4 rounded-xl border border-zinc-800">
-                <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  <Code2 size={14} /> 核心 API 接口
-                </h4>
-                <ul className="space-y-2 text-xs text-zinc-400 font-mono">
-                  <li><span className="text-blue-400">GET</span> /api/slaves</li>
-                  <li><span className="text-emerald-400">POST</span> /api/slaves/:id/registers</li>
-                  <li><span className="text-emerald-400">POST</span> /api/slaves/:id/coils</li>
-                  <li><span className="text-emerald-400">POST</span> /api/config</li>
-                </ul>
+          <div className="space-y-6">
+            <Card title="Headless 模式" subtitle="自动化测试集成">
+              <div className="space-y-4">
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
+                </p>
+                <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+                  <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Code2 size={12} /> 核心 API 接口
+                  </h4>
+                  <ul className="space-y-1 text-[10px] text-zinc-400 font-mono">
+                    <li><span className="text-blue-400">GET</span> /api/slaves</li>
+                    <li><span className="text-emerald-400">POST</span> /api/slaves/:id/registers</li>
+                    <li><span className="text-emerald-400">POST</span> /api/slaves/:id/coils</li>
+                    <li><span className="text-emerald-400">POST</span> /api/config</li>
+                  </ul>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+
+            <Card title="OpenAPI 文档" subtitle="集成与开发指南">
+              <div className="space-y-4">
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  系统自动生成 OpenAPI (Swagger) 规范，支持一键生成多种语言的客户端代码。
+                </p>
+                <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+                  <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Code2 size={12} /> 使用说明
+                  </h4>
+                  <ul className="space-y-1 text-[10px] text-zinc-400 font-mono">
+                    <li>1. 访问 <span className="text-emerald-400">/api/docs</span></li>
+                    <li>2. 查看完整接口定义</li>
+                    <li>3. 使用 Swagger UI 测试</li>
+                    <li>4. 导出 JSON/YAML 规范</li>
+                  </ul>
+                </div>
+              </div>
+            </Card>
+          </div>
         </div>
 
         <div className="bg-black border border-zinc-800 rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-12rem)] min-h-[600px]">

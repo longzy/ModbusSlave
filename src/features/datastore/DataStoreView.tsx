@@ -467,7 +467,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 <ResponsiveContainer width="100%" height="100%">
                   <ReLineChart data={
                     // Merge history data from all watched addresses into a single array based on time
-                    Object.values(history).reduce((acc: any[], curr) => {
+                    (Object.values(history) as { time: string, value: number }[][]).reduce((acc: any[], curr) => {
                       curr.forEach(point => {
                         const existing = acc.find(p => p.time === point.time);
                         if (existing) {

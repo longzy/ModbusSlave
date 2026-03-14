@@ -40,6 +40,8 @@ export function useModbusSocket() {
     totalRequests: 0
   });
 
+  const clearScriptLogs = () => setScriptLogs([]);
+
   useEffect(() => {
     const newSocket = io();
     setSocket(newSocket);
@@ -82,5 +84,5 @@ export function useModbusSocket() {
     };
   }, []);
 
-  return { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats };
+  return { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats, clearScriptLogs };
 }

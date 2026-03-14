@@ -9,11 +9,12 @@ import Editor, { useMonaco } from '@monaco-editor/react';
 interface SimulationViewProps {
   slave: SlaveData;
   scriptLogs?: ScriptLogEntry[];
+  onClearLogs?: () => void;
   onToggle: (running: boolean) => void;
   onUpdateRules: (rules: SimulationRule[]) => void;
 }
 
-export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules }: SimulationViewProps) => {
+export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, onUpdateRules }: SimulationViewProps) => {
   const [newRule, setNewRule] = useState<Partial<SimulationRule>>({ type: 'increment', address: 0, step: 1 });
   const monaco = useMonaco();
   const logsContainerRef = useRef<HTMLDivElement>(null);
@@ -206,9 +207,9 @@ export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules
                 <div className="space-y-2">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">JavaScript 代码</label>
                   <div className="text-[10px] text-zinc-500 mb-2 leading-relaxed">
-                    可用变量: <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">H</code>(保持寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">I</code>(输入寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">C</code>(线圈), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">D</code>(离散输入)。<br/>
+                    可用变量: <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">H</code>(保持寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">I</code>(输入寄存器), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">C</code>(线圈), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">D</code>(离散输入), <code className="text-emerald-400 bg-emerald-400/10 px-1 rounded">slaveManager</code>(从站管理器)。<br/>
                     示例: <code className="text-zinc-400">if (H[0] &gt; 100) H[1] = 1;</code><br/>
-                    联动: <code className="text-zinc-400">H[2] = H[0] * 0.1 + H[1];</code>
+                    联动: <code className="text-zinc-400">const s2 = slaveManager.getSlave(2); if(s2) H[2] = s2.holdingRegisters[0];</code>
                   </div>
                   <div className="h-48 border border-zinc-800 rounded-lg overflow-hidden">
                     <Editor
@@ -269,24 +270,6 @@ export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules
               </button>
             </div>
           </Card>
-
-          <Card title="虚拟控制台" subtitle="实时输出脚本日志">
-            <div 
-              ref={logsContainerRef}
-              className="h-64 overflow-y-auto font-mono text-xs p-3 bg-zinc-950 rounded-lg border border-zinc-900 space-y-1 custom-scrollbar"
-            >
-              {slaveLogs.length === 0 ? (
-                <div className="text-zinc-600 italic">等待日志输出...</div>
-              ) : (
-                slaveLogs.map((log, idx) => (
-                  <div key={idx} className="flex gap-2">
-                    <span className="text-zinc-500 shrink-0">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
-                    <span className="text-zinc-300 break-all">{log.message}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
         </div>
 
         <div className="lg:col-span-2">
@@ -331,7 +314,7 @@ export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules
                     </div>
                     <button 
                       onClick={() => removeRule(rule.id)}
-                      className="p-2 text-zinc-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                      className="p-2 text-zinc-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all shrink-0"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -340,6 +323,37 @@ export const SimulationView = ({ slave, scriptLogs = [], onToggle, onUpdateRules
               )}
             </div>
           </Card>
+
+          <div className="bg-black rounded-xl border border-zinc-800 overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-2 bg-zinc-900 border-b border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Terminal size={14} className="text-emerald-500" />
+                <span className="text-xs font-bold text-zinc-300">终端控制台</span>
+              </div>
+              <button 
+                onClick={onClearLogs}
+                className="text-xs text-zinc-500 hover:text-red-400 transition-colors flex items-center gap-1"
+              >
+                <Trash2 size={12} />
+                清空日志
+              </button>
+            </div>
+            <div 
+              ref={logsContainerRef}
+              className="h-64 overflow-y-auto font-mono text-xs p-3 bg-black text-emerald-500 space-y-1 custom-scrollbar"
+            >
+              {slaveLogs.length === 0 ? (
+                <div className="text-zinc-600 italic">等待日志输出...</div>
+              ) : (
+                slaveLogs.map((log, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <span className="text-zinc-600 shrink-0">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
+                    <span className="text-emerald-400 break-all">{log.message}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </motion.div>

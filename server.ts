@@ -83,6 +83,29 @@ async function startServer() {
     res.json({ success: true });
   });
 
+  // --- Simulation API ---
+  app.post('/api/slaves/:unitId/simulation/start', (req, res) => {
+    slaveManager.toggleSimulation(parseInt(req.params.unitId), true);
+    broadcast();
+    res.json({ success: true });
+  });
+
+  app.post('/api/slaves/:unitId/simulation/stop', (req, res) => {
+    slaveManager.toggleSimulation(parseInt(req.params.unitId), false);
+    broadcast();
+    res.json({ success: true });
+  });
+
+  app.post('/api/slaves/:unitId/rules', (req, res) => {
+    slaveManager.updateRules(parseInt(req.params.unitId), req.body);
+    broadcast();
+    res.json({ success: true });
+  });
+
+  app.get('/api/slaves/:unitId/logs', (req, res) => {
+    res.json(simulationEngine.getLogs(parseInt(req.params.unitId)));
+  });
+
   // --- Snapshots API ---
   app.post('/api/slaves/:unitId/snapshots', (req, res) => {
     const { name } = req.body;

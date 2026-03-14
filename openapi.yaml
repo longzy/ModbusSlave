@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: Modbus Simulator API
+  description: API for controlling the Modbus simulator, enabling CI/CD integration and automated testing.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000/api
+    description: Local development server
+paths:
+  /slaves:
+    get:
+      summary: List all slaves
+      responses:
+        '200':
+          description: A list of slaves
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SlaveData'
+  /slaves/{unitId}/registers:
+    post:
+      summary: Update slave registers
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address:
+                  type: integer
+                value:
+                  type: integer
+      responses:
+        '200':
+          description: Registers updated
+  /slaves/{unitId}/coils:
+    post:
+      summary: Update slave coils
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address:
+                  type: integer
+                value:
+                  type: boolean
+      responses:
+        '200':
+          description: Coils updated
+  /config:
+    post:
+      summary: Update global configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                simulationSpeed:
+                  type: number
+      responses:
+        '200':
+          description: Configuration updated
+  /slaves/{unitId}:
+    get:
+      summary: Get slave status
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Slave status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaveData'
+  /slaves/{unitId}/simulation/start:
+    post:
+      summary: Start simulation
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Simulation started
+  /slaves/{unitId}/simulation/stop:
+    post:
+      summary: Stop simulation
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Simulation stopped
+  /slaves/{unitId}/rules:
+    post:
+      summary: Update simulation rules
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SimulationRule'
+      responses:
+        '200':
+          description: Rules updated
+  /slaves/{unitId}/logs:
+    get:
+      summary: Get simulation logs
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScriptLogEntry'
+
+components:
+  schemas:
+    SlaveData:
+      type: object
+      properties:
+        unitId:
+          type: integer
+        name:
+          type: string
+        simulationRunning:
+          type: boolean
+        simulationRules:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimulationRule'
+    SimulationRule:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [increment, random, sine, script, exception]
+        address:
+          type: integer
+        step:
+          type: integer
+        min:
+          type: integer
+        max:
+          type: integer
+        frequency:
+          type: number
+        amplitude:
+          type: integer
+        offset:
+          type: integer
+        script:
+          type: string
+        exceptionCode:
+          type: integer
+        probability:
+          type: integer
+    ScriptLogEntry:
+      type: object
+      properties:
+        slaveId:
+          type: integer
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

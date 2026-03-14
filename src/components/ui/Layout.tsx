@@ -1,8 +1,8 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
-export const Card = ({ children, title, subtitle, action }: any) => (
-  <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
+export const Card = ({ children, title, subtitle, action, className = '', contentClassName = 'p-6' }: any) => (
+  <div className={`bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden ${className}`}>
     {(title || action) && (
       <div className="px-6 py-4 border-b border-zinc-800 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div className="shrink-0">
@@ -14,7 +14,7 @@ export const Card = ({ children, title, subtitle, action }: any) => (
         </div>
       </div>
     )}
-    <div className="p-6">{children}</div>
+    <div className={contentClassName}>{children}</div>
   </div>
 );
 
