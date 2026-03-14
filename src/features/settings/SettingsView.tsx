@@ -240,58 +240,89 @@ export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImpo
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">响应抖动 (ms)</label>
-                <div className="flex items-center gap-2">
+              <div className="col-span-2">
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">抖动类型</label>
+                <select 
+                  value={config.stress.jitterType}
+                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterType: e.target.value as any } })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="uniform">均匀分布 (Uniform)</option>
+                  <option value="oscillating">正弦震荡 (Oscillating)</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">响应抖动 (ms)</label>
+                  <div className="flex items-center gap-2">
+                    <input 
+                      type="number"
+                      value={config.stress.jitterMin}
+                      onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMin: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                      placeholder="Min"
+                    />
+                    <span className="text-zinc-600">-</span>
+                    <input 
+                      type="number"
+                      value={config.stress.jitterMax}
+                      onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMax: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                      placeholder="Max"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">随机断开概率 (%)</label>
                   <input 
                     type="number"
-                    value={config.stress.jitterMin}
-                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMin: parseInt(e.target.value) || 0 } })}
+                    min="0" max="100"
+                    value={config.stress.disconnectChance}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, disconnectChance: parseInt(e.target.value) || 0 } })}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
-                    placeholder="Min"
                   />
-                  <span className="text-zinc-600">-</span>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">丢包率 (%)</label>
                   <input 
                     type="number"
-                    value={config.stress.jitterMax}
-                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, jitterMax: parseInt(e.target.value) || 0 } })}
+                    min="0" max="100"
+                    value={config.stress.packetLossChance ?? 0}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, packetLossChance: parseInt(e.target.value) || 0 } })}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
-                    placeholder="Max"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">突发丢包大小 (包数)</label>
+                  <input 
+                    type="number"
+                    min="0" max="10"
+                    value={config.stress.burstLossSize ?? 0}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, burstLossSize: parseInt(e.target.value) || 0 } })}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">突发丢包频率 (%)</label>
+                  <input 
+                    type="number"
+                    min="0" max="100"
+                    value={config.stress.burstLossFrequency ?? 0}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, burstLossFrequency: parseInt(e.target.value) || 0 } })}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">粘包/断包概率 (%)</label>
+                  <input 
+                    type="number"
+                    min="0" max="100"
+                    value={config.stress.fragmentationChance ?? 0}
+                    onChange={(e) => onUpdateConfig({ stress: { ...config.stress, fragmentationChance: parseInt(e.target.value) || 0 } })}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">随机断开概率 (%)</label>
-                <input 
-                  type="number"
-                  min="0" max="100"
-                  value={config.stress.disconnectChance}
-                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, disconnectChance: parseInt(e.target.value) || 0 } })}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">丢包率 (%)</label>
-                <input 
-                  type="number"
-                  min="0" max="100"
-                  value={config.stress.packetLossChance ?? 0}
-                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, packetLossChance: parseInt(e.target.value) || 0 } })}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">粘包/断包概率 (%)</label>
-                <input 
-                  type="number"
-                  min="0" max="100"
-                  value={config.stress.fragmentationChance ?? 0}
-                  onChange={(e) => onUpdateConfig({ stress: { ...config.stress, fragmentationChance: parseInt(e.target.value) || 0 } })}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-amber-500/50"
-                />
-              </div>
-            </div>
           </div>
         </Card>
       </div>

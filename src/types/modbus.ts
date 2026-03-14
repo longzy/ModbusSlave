@@ -10,10 +10,13 @@ export interface RTUConfig {
 
 export interface StressConfig {
   enabled: boolean;
+  jitterType: 'uniform' | 'oscillating';
   jitterMin: number;
   jitterMax: number;
   disconnectChance: number; // 0-100
   packetLossChance: number; // 0-100
+  burstLossSize: number; // 0-10
+  burstLossFrequency: number; // 0-100
   fragmentationChance: number; // 0-100
 }
 

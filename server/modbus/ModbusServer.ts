@@ -114,6 +114,13 @@ export class ModbusServer {
               return false; // Stop emission
             }
 
+            // Burst Loss (Incoming)
+            if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
+              const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
+              logger.warn('Stress', `Burst dropping ${burstSize} incoming packets from ${socket.remoteAddress}`);
+              return false; // Stop emission
+            }
+
             // Fragmentation (Incoming)
             if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
               if (Buffer.isBuffer(data) && data.length > 1) {
@@ -147,6 +154,14 @@ export class ModbusServer {
           // Packet Loss
           if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
             logger.warn('Stress', `Dropping packet to ${socket.remoteAddress}`);
+            if (callback) callback();
+            return true;
+          }
+
+          // Burst Loss
+          if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
+            const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
+            logger.warn('Stress', `Burst dropping ${burstSize} packets to ${socket.remoteAddress}`);
             if (callback) callback();
             return true;
           }
@@ -188,7 +203,18 @@ export class ModbusServer {
   private async applyStress() {
     const config = slaveManager.getConfig();
     if (config.stress.enabled && config.stress.jitterMax > 0) {
-      const delay = Math.floor(Math.random() * (config.stress.jitterMax - config.stress.jitterMin + 1)) + config.stress.jitterMin;
+      let delay = 0;
+      if (config.stress.jitterType === 'oscillating') {
+        // Oscillating jitter: sine wave between min and max
+        const range = config.stress.jitterMax - config.stress.jitterMin;
+        const mid = config.stress.jitterMin + range / 2;
+        const wave = Math.sin(Date.now() / 1000); // 1Hz oscillation
+        delay = Math.floor(mid + (wave * (range / 2)));
+      } else {
+        // Uniform jitter
+        delay = Math.floor(Math.random() * (config.stress.jitterMax - config.stress.jitterMin + 1)) + config.stress.jitterMin;
+      }
+      
       if (delay > 0) {
         await new Promise(resolve => setTimeout(resolve, delay));
       }
@@ -227,6 +253,11 @@ export class ModbusServer {
         if (currentConfig.stress.enabled) {
           if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
             logger.warn('Stress', `Dropping RTU response`);
+            return; // Drop packet
+          }
+          if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
+            const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
+            logger.warn('Stress', `Burst dropping ${burstSize} RTU responses`);
             return; // Drop packet
           }
           await this.applyStress();
