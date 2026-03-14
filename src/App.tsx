@@ -118,7 +118,7 @@ function AppContent() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                  <DashboardView slave={activeSlave} />
+                  <DashboardView slave={activeSlave} config={config} />
                 </motion.div>
               } />
               <Route path="/datastore" element={

@@ -2,9 +2,10 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Activity, Play, Database } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
-import { SlaveData } from '../../types/modbus';
+import { SlaveData, GlobalConfig } from '../../types/modbus';
+import { TrendCharts } from './TrendCharts';
 
-export const DashboardView = ({ slave }: { slave: SlaveData }) => (
+export const DashboardView = ({ slave, config }: { slave: SlaveData, config: GlobalConfig }) => (
   <motion.div
     initial={{ opacity: 0, y: 10 }}
     animate={{ opacity: 1, y: 0 }}
@@ -84,5 +85,7 @@ export const DashboardView = ({ slave }: { slave: SlaveData }) => (
         </div>
       </Card>
     )}
+
+    <TrendCharts slave={slave} config={config} />
   </motion.div>
 );
