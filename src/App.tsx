@@ -89,14 +89,15 @@ function AppContent() {
           <SidebarItem icon={Database} label="数据存储" to="/datastore" />
           <SidebarItem icon={Zap} label="动态仿真" to="/simulation" />
           <SidebarItem icon={LayoutTemplate} label="资产模板" to="/templates" />
-          <SidebarItem icon={Network} label="Modbus 主站" to="/master" />
           <SidebarItem icon={History} label="系统日志" to="/logs" />
           <SidebarItem icon={Code2} label="API 控制台" to="/api-console" />
           <SidebarItem icon={Settings} label="系统设置" to="/settings" />
           <SidebarItem icon={BookOpen} label="使用帮助" to="/help" />
         </nav>
 
-        <div className="mt-auto pt-6 border-t border-border">
+        <div className="mt-auto pt-6 border-t border-border flex flex-col gap-2">
+          <SidebarItem icon={Network} label="Modbus 主站" to="/master" />
+          <div className="h-px bg-border my-2" />
           <SlaveSelector 
             slaves={slaves} 
             selectedUnitId={selectedUnitId}
