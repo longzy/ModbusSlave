@@ -1,11 +1,32 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Settings2, Binary, Hash, Activity, Filter, LineChart, X, CopyPlus, Tag as TagIcon, Download, Upload, FileJson, FileSpreadsheet, ChevronDown } from 'lucide-react';
+import { 
+  Search, 
+  RefreshCw, 
+  Database, 
+  Filter,
+  Plus,
+  LineChart,
+  Tag as TagIcon,
+  X,
+  Settings2,
+  Hash,
+  Activity,
+  Binary
+} from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
-import { SlaveData, Tag } from '../../types/modbus';
+// import { useModbusStore } from '../../store/useModbusStore';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
-import { ResponsiveContainer, LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
-
+import { DataStoreHeader } from './components/DataStoreHeader';
+import { TrendChartSection } from './components/TrendChartSection';
+import { DataStoreTabs, TabType } from './components/DataStoreTabs';
+import { ViewSettingsBar } from './components/ViewSettingsBar';
+import { BatchFillModal, BatchTagModal } from './components/BatchOperations';
+import { DataStoreFilterBar } from './components/DataStoreFilterBar';
+import { DataTable } from './components/DataTable';
+import { BitGrid } from './components/BitGrid';
+import { SlaveData, Tag } from '../../types/modbus';
 import { SnapshotManager } from './SnapshotManager';
 
 interface DataStoreViewProps {
@@ -20,7 +41,7 @@ interface DataStoreViewProps {
   };
 }
 
-type TabType = 'holding' | 'input' | 'coil' | 'discrete';
+// type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 
 export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, onSnapshotAction }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
@@ -47,8 +68,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
   const [batchTagGroup, setBatchTagGroup] = useState<string>('');
   const [batchTagName, setBatchTagName] = useState<string>('');
   
-  // Batch Menu State
-  const [isBatchMenuOpen, setIsBatchMenuOpen] = useState(false);
+  // Batch Menu State (Removed as we use direct buttons now)
   
   // View Range State
   const [startAddress, setStartAddress] = useState<number>(0);
@@ -61,6 +81,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
   // Data Type Settings
   const [dataType, setDataType] = useState<DataType>('Int16');
   const [endianness, setEndianness] = useState<Endianness>('ABCD');
+
+  const isRegister = activeTab === 'holding' || activeTab === 'input';
 
   // Load view state on mount or slave change
   React.useEffect(() => {
@@ -376,13 +398,6 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     setBatchTagGroup('');
   };
 
-  const tabs = [
-    { id: 'holding', label: '保持寄存器', icon: Hash, color: 'text-blue-400' },
-    { id: 'input', label: '输入寄存器', icon: Activity, color: 'text-purple-400' },
-    { id: 'coil', label: '线圈', icon: Binary, color: 'text-emerald-400' },
-    { id: 'discrete', label: '离散输入', icon: Activity, color: 'text-orange-400' },
-  ];
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -390,49 +405,13 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
       exit={{ opacity: 0, y: -10 }}
       className="space-y-6"
     >
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-3xl font-bold tracking-tight truncate text-foreground">数据存储: {slave.name}</h2>
-          <p className="text-muted-foreground mt-1 truncate">查看和编辑单元 ID {slave.unitId} 的多类型 Modbus 数据。</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <input 
-              type="file" 
-              id="import-file" 
-              className="hidden" 
-              accept=".json,.csv"
-              onChange={importData}
-            />
-            <label 
-              htmlFor="import-file"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-card border border-border hover:border-muted-foreground/30 text-sm font-bold cursor-pointer transition-all text-foreground"
-            >
-              <Upload size={16} className="text-emerald-500" />
-              导入配置
-            </label>
-          </div>
-          <div className="flex bg-card border border-border rounded-xl p-1">
-            <button 
-              onClick={exportToJson}
-              className="p-2 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-all flex items-center gap-2 text-xs font-bold"
-              title="导出 JSON"
-            >
-              <FileJson size={16} />
-              JSON
-            </button>
-            <div className="w-px h-4 bg-border self-center mx-1" />
-            <button 
-              onClick={exportToCsv}
-              className="p-2 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-all flex items-center gap-2 text-xs font-bold"
-              title="导出 CSV"
-            >
-              <FileSpreadsheet size={16} />
-              CSV
-            </button>
-          </div>
-        </div>
-      </header>
+      <DataStoreHeader 
+        slaveName={slave.name}
+        unitId={slave.unitId}
+        onImport={importData}
+        onExportJson={exportToJson}
+        onExportCsv={exportToCsv}
+      />
 
       {/* Snapshots Section */}
       {onSnapshotAction && (
@@ -446,640 +425,116 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
         </Card>
       )}
 
-      <AnimatePresence>
-        {watchedAddresses.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <Card 
-              title={`实时趋势: 多地址对比`} 
-              subtitle={`数据类型: ${dataType} | 监控点数: ${watchedAddresses.length}`}
-              action={
-                <button onClick={() => setWatchedAddresses([])} className="p-1 hover:bg-muted rounded">
-                  <X size={16} className="text-muted-foreground" />
-                </button>
-              }
-            >
-              <div className="h-64 w-full mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ReLineChart data={
-                    // Merge history data from all watched addresses into a single array based on time
-                    (Object.values(history) as { time: string, value: number }[][]).reduce((acc: any[], curr) => {
-                      curr.forEach(point => {
-                        const existing = acc.find(p => p.time === point.time);
-                        if (existing) {
-                          // Find which address this value belongs to
-                          const addr = Object.keys(history).find(k => history[Number(k)].some(p => p.time === point.time && p.value === point.value));
-                          if (addr) existing[addr] = point.value;
-                        } else {
-                          const addr = Object.keys(history).find(k => history[Number(k)].some(p => p.time === point.time && p.value === point.value));
-                          if (addr) acc.push({ time: point.time, [addr]: point.value });
-                        }
-                      });
-                      return acc.sort((a, b) => a.time.localeCompare(b.time));
-                    }, [])
-                  }>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis 
-                      dataKey="time" 
-                      stroke="var(--muted-foreground)" 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false}
-                      allowDuplicatedCategory={false}
-                    />
-                    <YAxis 
-                      stroke="var(--muted-foreground)" 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false}
-                      domain={['auto', 'auto']}
-                    />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'var(--popover)', border: '1px solid var(--border)', borderRadius: '8px' }}
-                      itemStyle={{ fontSize: '12px', color: 'var(--popover-foreground)' }}
-                      labelStyle={{ color: 'var(--muted-foreground)', fontSize: '10px', marginBottom: '4px' }}
-                    />
-                    {watchedAddresses.map((addr, index) => {
-                      const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
-                      const color = colors[index % colors.length];
-                      return (
-                        <Line 
-                          key={addr}
-                          type="monotone" 
-                          dataKey={addr.toString()} 
-                          name={`地址 ${addr}`}
-                          stroke={color} 
-                          strokeWidth={2} 
-                          dot={{ r: 3, fill: color, strokeWidth: 0 }}
-                          activeDot={{ r: 5, strokeWidth: 0 }}
-                          animationDuration={300}
-                          connectNulls={true}
-                        />
-                      );
-                    })}
-                  </ReLineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Trend Chart Section */}
+      <TrendChartSection 
+        watchedAddresses={watchedAddresses}
+        history={history}
+        dataType={dataType}
+        onClear={() => setWatchedAddresses([])}
+      />
 
-      {/* Tabs */}
-      <div className="flex p-1 bg-card border border-border rounded-xl w-fit transition-colors duration-300">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as TabType)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === tab.id 
-                ? 'bg-muted text-foreground shadow-sm' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <tab.icon size={16} className={activeTab === tab.id ? tab.color : ''} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6">
-        <Card 
-          title={tabs.find(t => t.id === activeTab)?.label || ''} 
-          subtitle={activeTab === 'holding' || activeTab === 'input' ? '16-bit 寄存器' : '1-bit 开关量'}
-          action={
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
-                <button
-                  onClick={() => setIsBatchMenuOpen(!isBatchMenuOpen)}
-                  className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-card border border-border hover:bg-muted text-sm font-medium transition-all whitespace-nowrap text-foreground"
-                >
-                  <CopyPlus size={16} />
-                  批量操作
-                  <ChevronDown size={14} className={`transition-transform ${isBatchMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-                
-                <AnimatePresence>
-                  {isBatchMenuOpen && (
-                    <>
-                      <div 
-                        className="fixed inset-0 z-40" 
-                        onClick={() => setIsBatchMenuOpen(false)} 
-                      />
-                      <motion.div
-                        initial={{ opacity: 0, y: 5, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 5, scale: 0.95 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute right-0 top-full mt-2 w-48 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden"
-                      >
-                        <button
-                          onClick={() => {
-                            setIsBatchModalOpen(true);
-                            setIsBatchMenuOpen(false);
-                          }}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-left"
-                        >
-                          <CopyPlus size={16} className="text-emerald-500" />
-                          批量填充数值
-                        </button>
-                        <button
-                          onClick={() => {
-                            setIsBatchTagModalOpen(true);
-                            setIsBatchMenuOpen(false);
-                          }}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-left border-t border-border"
-                        >
-                          <TagIcon size={16} className="text-blue-500" />
-                          批量设置标签/分组
-                        </button>
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
-              </div>
-              <button
-                onClick={() => setFilterSimulated(!filterSimulated)}
-                className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg border transition-all text-sm font-medium whitespace-nowrap ${
-                  filterSimulated 
-                    ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400' 
-                    : 'bg-card border-border text-muted-foreground hover:border-muted-foreground/30'
-                }`}
-              >
-                <Filter size={16} />
-                仅显示仿真
-              </button>
-              <select
-                value={selectedGroup}
-                onChange={(e) => setSelectedGroup(e.target.value)}
-                className="bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              >
-                <option value="all">所有分组</option>
-                {groups.map(g => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
-              <div className="relative w-64 hidden sm:block">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
-                <input
-                  type="text"
-                  placeholder="搜索地址或数值..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-card border border-border rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-full text-foreground placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            {/* View Range & Register Settings Bar */}
-            <div className="flex flex-col xl:flex-row xl:items-center gap-4 p-4 bg-muted/30 border border-border rounded-xl">
-              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider shrink-0">
-                <Settings2 size={14} /> 视图与解析设置
-              </div>
+      {/* Main Data View */}
+      <div className="space-y-6">
+        <Card>
+          <div className="space-y-6">
+            {/* Tabs and Filtering */}
+            <div className="space-y-4">
+              <DataStoreTabs activeTab={activeTab} onTabChange={(tab) => setActiveTab(tab)} />
               
-              <div className="hidden xl:block h-4 w-px bg-border shrink-0" />
-              
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">起始地址:</span>
-                  <input 
-                    type="number" 
-                    min="0"
-                    max="65535"
-                    value={startAddress}
-                    onChange={(e) => setStartAddress(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50 w-24"
-                  />
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">数据长度:</span>
-                  <input 
-                    type="number" 
-                    min="1"
-                    max="1000"
-                    value={dataLength}
-                    onChange={(e) => setDataLength(Math.min(1000, Math.max(1, parseInt(e.target.value) || 100)))}
-                    className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50 w-24"
-                  />
-                </div>
-
-                {(activeTab === 'holding' || activeTab === 'input') && (
-                  <>
-                    <div className="hidden sm:block h-4 w-px bg-border shrink-0" />
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">数据类型:</span>
-                      <select 
-                        value={dataType}
-                        onChange={(e) => setDataType(e.target.value as DataType)}
-                        className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
-                      >
-                        <option value="Int16">Int16 (1 Reg)</option>
-                        <option value="Uint16">Uint16 (1 Reg)</option>
-                        <option value="Int32">Int32 (2 Regs)</option>
-                        <option value="Uint32">Uint32 (2 Regs)</option>
-                        <option value="Float32">Float32 (2 Regs)</option>
-                      </select>
-                    </div>
-                    {['Int32', 'Uint32', 'Float32'].includes(dataType) && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">字节序:</span>
-                        <select 
-                          value={endianness}
-                          onChange={(e) => setEndianness(e.target.value as Endianness)}
-                          className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
-                        >
-                          <option value="ABCD">Big Endian (ABCD)</option>
-                          <option value="DCBA">Little Endian (DCBA)</option>
-                          <option value="BADC">Mid-Big Endian (BADC)</option>
-                          <option value="CDAB">Mid-Little Endian (CDAB)</option>
-                        </select>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+              <DataStoreFilterBar 
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                selectedGroup={selectedGroup}
+                setSelectedGroup={setSelectedGroup}
+                groups={groups}
+                filterSimulated={filterSimulated}
+                setFilterSimulated={setFilterSimulated}
+                onBatchTag={() => setIsBatchTagModalOpen(true)}
+                onBatchFill={() => setIsBatchModalOpen(true)}
+              />
             </div>
 
-            {activeTab === 'holding' || activeTab === 'input' ? (
-              <div className="max-h-[600px] overflow-y-auto border border-border rounded-xl custom-scrollbar">
-                <table className="w-full text-left text-sm table-fixed">
-                  <thead className="bg-muted text-muted-foreground sticky top-0">
-                    <tr>
-                      <th className="px-4 py-2 font-medium w-20">地址</th>
-                      <th className="px-4 py-2 font-medium w-40">分组 (Group)</th>
-                      <th className="px-4 py-2 font-medium w-40">别名 (Tag)</th>
-                      <th className="px-4 py-2 font-medium w-40">数值 ({dataType})</th>
-                      <th className="px-4 py-2 font-medium w-24">状态</th>
-                      <th className="px-4 py-2 font-medium text-right w-20">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredData.map((reg) => (
-                      <tr 
-                        key={reg.address} 
-                        className={`hover:bg-muted/30 transition-colors group cursor-pointer ${watchedAddresses.includes(reg.address) ? 'bg-emerald-500/5' : ''}`}
-                        onClick={() => {
-                          if (activeTab === 'input') return;
-                          setEditingCell({ type: activeTab, address: reg.address });
-                          setEditValue(reg.value.toString());
-                        }}
-                      >
-                        <td className="px-4 py-3 font-mono text-muted-foreground truncate">{reg.address.toString().padStart(4, '0')}</td>
-                        <td className="px-4 py-3 overflow-hidden">
-                          {editingGroup?.address === reg.address && editingGroup?.type === activeTab ? (
-                            <input
-                              autoFocus
-                              type="text"
-                              value={editGroupValue}
-                              onChange={(e) => setEditGroupValue(e.target.value)}
-                              onBlur={() => handleUpdateGroup(reg.address, editGroupValue)}
-                              onKeyDown={(e) => e.key === 'Enter' && handleUpdateGroup(reg.address, editGroupValue)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="bg-background border border-border text-foreground rounded px-2 py-0.5 w-full outline-none text-xs"
-                              placeholder="输入分组..."
-                            />
-                          ) : (
-                            <div 
-                              className="flex items-center gap-2 min-h-[20px] group/group"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingGroup({ type: activeTab, address: reg.address });
-                                setEditGroupValue(reg.tag?.group || '');
-                              }}
-                            >
-                              {reg.tag?.group ? (
-                                <span className="text-blue-500 font-bold text-[10px] bg-blue-500/10 px-2 py-0.5 rounded truncate block max-w-full uppercase tracking-wider">
-                                  {reg.tag.group}
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground/50 text-[10px] italic opacity-0 group-hover/group:opacity-100 transition-opacity">点击设置分组</span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 overflow-hidden">
-                          {editingTag?.address === reg.address && editingTag?.type === activeTab ? (
-                            <input
-                              autoFocus
-                              type="text"
-                              value={editTagValue}
-                              onChange={(e) => setEditTagValue(e.target.value)}
-                              onBlur={() => handleUpdateTag(reg.address, editTagValue)}
-                              onKeyDown={(e) => e.key === 'Enter' && handleUpdateTag(reg.address, editTagValue)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="bg-background border border-border text-foreground rounded px-2 py-0.5 w-full outline-none text-xs"
-                              placeholder="输入别名..."
-                            />
-                          ) : (
-                            <div 
-                              className="flex items-center gap-2 min-h-[20px] group/tag"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingTag({ type: activeTab, address: reg.address });
-                                setEditTagValue(reg.tag?.name || '');
-                              }}
-                            >
-                              {reg.tag ? (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs bg-emerald-500/10 px-2 py-0.5 rounded truncate block max-w-full">
-                                  {reg.tag.name}
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground/50 text-xs italic opacity-0 group-hover/tag:opacity-100 transition-opacity">点击设置别名</span>
-                              )}
-                              <TagIcon size={10} className="text-muted-foreground/50 opacity-0 group-hover/tag:opacity-100" />
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 overflow-hidden">
-                          <div className="flex flex-col">
-                            {editingCell?.address === reg.address && editingCell?.type === activeTab ? (
-                              <input
-                                autoFocus
-                                type="number"
-                                step={dataType === 'Float32' ? '0.01' : '1'}
-                                value={editValue}
-                                onChange={(e) => setEditValue(e.target.value)}
-                                onBlur={() => handleUpdate(reg.address, editValue)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleUpdate(reg.address, editValue)}
-                                className="bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 rounded px-2 py-0.5 w-full outline-none"
-                              />
-                            ) : (
-                              <span className={`font-medium transition-colors truncate ${activeTab === 'holding' ? 'text-foreground group-hover:text-emerald-400' : 'text-muted-foreground'}`}>
-                                {dataType === 'Float32' ? Number(reg.value).toFixed(4) : reg.value}
-                              </span>
-                            )}
-                            <span className="text-[10px] text-muted-foreground font-mono truncate">{reg.hex}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          {reg.hasRule && (
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full w-fit">
-                              <div className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
-                              仿真中
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setWatchedAddresses(prev => 
-                                prev.includes(reg.address) 
-                                  ? prev.filter(a => a !== reg.address)
-                                  : [...prev, reg.address]
-                              );
-                            }}
-                            className={`p-2 rounded-lg transition-all ${
-                              watchedAddresses.includes(reg.address) 
-                                ? 'bg-emerald-500 text-black' 
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                            }`}
-                            title="查看实时趋势"
-                          >
-                            <LineChart size={16} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {/* View Settings Bar */}
+            <ViewSettingsBar 
+              startAddress={startAddress}
+              setStartAddress={setStartAddress}
+              dataLength={dataLength}
+              setDataLength={setDataLength}
+              activeTab={activeTab}
+              dataType={dataType}
+              setDataType={setDataType}
+              endianness={endianness}
+              setEndianness={setEndianness}
+            />
+
+            {/* Data Display */}
+            {isRegister ? (
+              <DataTable 
+                activeTab={activeTab}
+                filteredData={filteredData}
+                dataType={dataType}
+                watchedAddresses={watchedAddresses}
+                onToggleWatch={(addr) => setWatchedAddresses(prev => prev.includes(addr) ? prev.filter(a => a !== addr) : [...prev, addr])}
+                editingCell={editingCell}
+                setEditingCell={setEditingCell}
+                editValue={editValue}
+                setEditValue={setEditValue}
+                handleUpdate={handleUpdate}
+                editingTag={editingTag}
+                setEditingTag={setEditingTag}
+                editTagValue={editTagValue}
+                setEditTagValue={setEditTagValue}
+                handleUpdateTag={handleUpdateTag}
+                editingGroup={editingGroup}
+                setEditingGroup={setEditingGroup}
+                editGroupValue={editGroupValue}
+                setEditGroupValue={setEditGroupValue}
+                handleUpdateGroup={handleUpdateGroup}
+              />
             ) : (
-              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 max-h-[600px] overflow-y-auto p-2 custom-scrollbar">
-                {filteredData.map((item) => (
-                  <div key={item.address} className="relative group/btn">
-                    <button
-                      disabled={activeTab === 'discrete'}
-                      onClick={() => onUpdate(activeTab, item.address, item.value ? 0 : 1)}
-                      className={`w-full aspect-square rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
-                        item.value 
-                          ? activeTab === 'coil' 
-                            ? 'bg-emerald-500 border-emerald-400 text-black shadow-lg shadow-emerald-500/20' 
-                            : 'bg-orange-500 border-orange-400 text-black shadow-lg shadow-orange-500/20'
-                          : 'bg-card border-border text-muted-foreground hover:border-accent'
-                      } ${activeTab === 'discrete' ? 'cursor-default' : 'cursor-pointer'}`}
-                    >
-                      <span className="text-[10px] font-bold opacity-50">{item.address}</span>
-                      <span className="text-xs font-black">{item.value ? 'ON' : 'OFF'}</span>
-                    </button>
-                    
-                    {/* Tag Overlay for Bits */}
-                    {item.tag && (
-                      <div className="absolute -top-1 -right-1 bg-popover border border-border rounded px-1.5 py-0.5 text-[8px] font-bold text-emerald-400 shadow-xl pointer-events-none">
-                        {item.tag.name}
-                      </div>
-                    )}
-                    
-                    {/* Watch Trigger */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setWatchedAddresses(prev => 
-                          prev.includes(item.address) 
-                            ? prev.filter(a => a !== item.address)
-                            : [...prev, item.address]
-                        );
-                      }}
-                      className={`absolute top-1 left-1 p-1 rounded transition-opacity ${
-                        watchedAddresses.includes(item.address) 
-                          ? 'bg-emerald-500/20 text-emerald-400 opacity-100' 
-                          : 'bg-background/50 text-muted-foreground opacity-0 group-hover/btn:opacity-100'
-                      }`}
-                      title="查看趋势"
-                    >
-                      <LineChart size={8} />
-                    </button>
-
-                    {/* Tag Edit Trigger */}
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingTag({ type: activeTab, address: item.address });
-                        setEditTagValue(item.tag?.name || '');
-                      }}
-                      className="absolute bottom-1 right-1 p-1 bg-background/50 rounded opacity-0 group-hover/btn:opacity-100 transition-opacity"
-                    >
-                      <TagIcon size={8} className="text-muted-foreground" />
-                    </button>
-
-                    {editingTag?.address === item.address && editingTag?.type === activeTab && (
-                      <div className="absolute inset-0 z-10 bg-card rounded-xl p-2 flex flex-col gap-2">
-                        <input
-                          autoFocus
-                          type="text"
-                          value={editTagValue}
-                          onChange={(e) => setEditTagValue(e.target.value)}
-                          onBlur={() => handleUpdateTag(item.address, editTagValue)}
-                          onKeyDown={(e) => e.key === 'Enter' && handleUpdateTag(item.address, editTagValue)}
-                          className="w-full bg-background border border-border text-foreground rounded px-1 py-0.5 text-[10px] outline-none"
-                          placeholder="别名..."
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <BitGrid 
+                activeTab={activeTab}
+                filteredData={filteredData}
+                watchedAddresses={watchedAddresses}
+                onToggleWatch={(addr) => setWatchedAddresses(prev => prev.includes(addr) ? prev.filter(a => a !== addr) : [...prev, addr])}
+                onUpdate={onUpdate}
+                editingTag={editingTag}
+                setEditingTag={setEditingTag}
+                editTagValue={editTagValue}
+                setEditTagValue={setEditTagValue}
+                handleUpdateTag={handleUpdateTag}
+              />
             )}
           </div>
         </Card>
       </div>
 
-      {/* Batch Fill Modal */}
-      <AnimatePresence>
-        {isBatchModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/50 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
-            >
-              <div className="flex items-center justify-between p-4 border-b border-border">
-                <h3 className="text-lg font-bold">批量填充 {tabs.find(t => t.id === activeTab)?.label}</h3>
-                <button onClick={() => setIsBatchModalOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">
-                  <X size={20} className="text-muted-foreground" />
-                </button>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">起始地址</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="65535"
-                      value={batchStart}
-                      onChange={(e) => setBatchStart(parseInt(e.target.value) || 0)}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">结束地址</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="65535"
-                      value={batchEnd}
-                      onChange={(e) => setBatchEnd(parseInt(e.target.value) || 0)}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">目标数值</label>
-                  <input
-                    type="number"
-                    value={batchValue}
-                    onChange={(e) => setBatchValue(e.target.value)}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-3 p-4 border-t border-border bg-muted/50">
-                <button
-                  onClick={() => setIsBatchModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  取消
-                </button>
-                <button
-                  onClick={handleBatchSubmit}
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400 transition-colors"
-                >
-                  确认填充
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-      {/* Batch Tag Modal */}
-      <AnimatePresence>
-        {isBatchTagModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/50 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
-            >
-              <div className="flex items-center justify-between p-4 border-b border-border">
-                <h3 className="text-lg font-bold">批量设置标签/分组</h3>
-                <button onClick={() => setIsBatchTagModalOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">
-                  <X size={20} className="text-muted-foreground" />
-                </button>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">起始地址</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="65535"
-                      value={batchTagStart}
-                      onChange={(e) => setBatchTagStart(parseInt(e.target.value) || 0)}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm text-muted-foreground">结束地址</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="65535"
-                      value={batchTagEnd}
-                      onChange={(e) => setBatchTagEnd(parseInt(e.target.value) || 0)}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">统一分组 (Group) <span className="text-muted-foreground/60 text-xs">- 留空则不修改</span></label>
-                  <input
-                    type="text"
-                    value={batchTagGroup}
-                    onChange={(e) => setBatchTagGroup(e.target.value)}
-                    placeholder="例如：动力系统"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">基础别名 (Tag) <span className="text-muted-foreground/60 text-xs">- 留空则不修改</span></label>
-                  <input
-                    type="text"
-                    value={batchTagName}
-                    onChange={(e) => setBatchTagName(e.target.value)}
-                    placeholder="例如：Motor (将自动生成 Motor_1, Motor_2...)"
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500/50"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-3 p-4 border-t border-border bg-muted/50">
-                <button
-                  onClick={() => setIsBatchTagModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  取消
-                </button>
-                <button
-                  onClick={handleBatchTagSubmit}
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400 transition-colors"
-                >
-                  确认设置
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Modals */}
+      <BatchFillModal 
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        start={batchStart}
+        setStart={setBatchStart}
+        end={batchEnd}
+        setEnd={setBatchEnd}
+        value={batchValue}
+        setValue={setBatchValue}
+        onSubmit={handleBatchSubmit}
+      />
+
+      <BatchTagModal 
+        isOpen={isBatchTagModalOpen}
+        onClose={() => setIsBatchTagModalOpen(false)}
+        start={batchTagStart}
+        setStart={setBatchTagStart}
+        end={batchTagEnd}
+        setEnd={setBatchTagEnd}
+        name={batchTagName}
+        setName={setBatchTagName}
+        group={batchTagGroup}
+        setGroup={setBatchTagGroup}
+        onSubmit={handleBatchTagSubmit}
+      />
     </motion.div>
   );
 };
