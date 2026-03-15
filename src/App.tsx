@@ -93,15 +93,16 @@ function AppContent() {
 
         <div className="max-w-6xl w-full mx-auto p-8 flex-1">
           <AnimatePresence mode="wait">
-            <Routes location={location}>
+            {/* @ts-ignore */}
+            <Routes location={location} key={location.pathname}>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="dashboard" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <DashboardView slave={activeSlave} config={config} />
                 </motion.div>
               } />
               <Route path="/datastore" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="datastore" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <DataStoreView 
                     slave={activeSlave} 
                     onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
@@ -116,7 +117,7 @@ function AppContent() {
                 </motion.div>
               } />
               <Route path="/simulation" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="simulation" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <SimulationView 
                     slave={activeSlave} 
                     scriptLogs={scriptLogs}
@@ -127,7 +128,7 @@ function AppContent() {
                 </motion.div>
               } />
               <Route path="/templates" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="templates" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <TemplateManager 
                     templates={templates}
                     slaves={slaves}
@@ -137,12 +138,12 @@ function AppContent() {
                 </motion.div>
               } />
               <Route path="/logs" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="h-[calc(100vh-12rem)]">
+                <motion.div key="logs" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="h-[calc(100vh-12rem)]">
                   <LogsView logs={logs} />
                 </motion.div>
               } />
               <Route path="/settings" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="settings" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   {config && (
                     <SettingsView 
                       config={config} 
@@ -155,17 +156,17 @@ function AppContent() {
                 </motion.div>
               } />
               <Route path="/api-console" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="api-console" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <ApiConsoleView />
                 </motion.div>
               } />
               <Route path="/master" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="master" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <MasterView />
                 </motion.div>
               } />
               <Route path="/help" element={
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                <motion.div key="help" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <HelpView />
                 </motion.div>
               } />

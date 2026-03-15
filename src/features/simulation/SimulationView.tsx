@@ -71,12 +71,7 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      className="space-y-6"
-    >
+    <div className="space-y-6">
       <header className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">仿真引擎: {slave.name}</h2>
@@ -358,6 +353,6 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
