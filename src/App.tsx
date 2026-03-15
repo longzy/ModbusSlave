@@ -110,14 +110,15 @@ function AppContent() {
         {/* Global Top Header */}
         <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-12 py-4 flex items-center justify-between transition-colors duration-300">
           <div className="flex items-center gap-4">
-            <div className="px-3 py-1 bg-muted rounded-full border border-border flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Server Online</span>
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Server Online</span>
+              </div>
+              <div className="text-[10px] font-medium text-muted-foreground pl-4">
+                {config?.protocol} Server : <span className="font-mono">{config?.protocol === 'TCP' ? config.tcpPort : config?.rtu.path}</span>
+              </div>
             </div>
-            <div className="h-4 w-px bg-border" />
-            <span className="text-xs font-bold text-muted-foreground">
-              {config?.protocol} Server : {config?.protocol === 'TCP' ? config.tcpPort : config?.rtu.path}
-            </span>
           </div>
           
           <CommStatsBoard stats={stats} />

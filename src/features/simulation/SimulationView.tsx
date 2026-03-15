@@ -326,7 +326,7 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
             </div>
           </Card>
 
-          <div className="bg-background rounded-xl border border-border overflow-hidden shadow-2xl">
+          <div className="mt-6 bg-background rounded-xl border border-border overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-4 py-2 bg-card border-b border-border">
               <div className="flex items-center gap-2">
                 <Terminal size={14} className="text-emerald-500" />
