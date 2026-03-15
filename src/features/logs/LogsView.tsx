@@ -61,7 +61,7 @@ export const LogsView = ({ logs }: LogsViewProps) => {
     >
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">系统日志</h2>
+          <h2 className="text-2xl font-bold tracking-tight">系统日志</h2>
           <p className="text-muted-foreground mt-1">实时监控 Modbus 通讯与仿真引擎状态。</p>
         </div>
         <div className="flex gap-2">

@@ -66,7 +66,7 @@ export const ApiConsoleView = () => {
       className="space-y-6"
     >
       <header>
-        <h2 className="text-3xl font-bold tracking-tight">API 控制台</h2>
+        <h2 className="text-2xl font-bold tracking-tight">API 控制台</h2>
         <p className="text-muted-foreground mt-1">内置 REST API 测试工具，用于验证自动化脚本和集成。</p>
       </header>
 

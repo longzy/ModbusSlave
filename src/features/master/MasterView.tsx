@@ -176,7 +176,7 @@ export const MasterView = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       <header>
-        <h2 className="text-3xl font-bold tracking-tight">Modbus 主站</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Modbus 主站</h2>
         <p className="text-muted-foreground mt-1">管理多个主站连接，监控不同的仿真从站。</p>
       </header>
 

@@ -34,7 +34,7 @@ export const DataStoreHeader = ({
   return (
     <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
-        <h2 className="text-3xl font-bold tracking-tight truncate text-foreground">数据存储: {slaveName}</h2>
+        <h2 className="text-2xl font-bold tracking-tight truncate text-foreground">数据存储: {slaveName}</h2>
         <p className="text-muted-foreground mt-1 truncate">查看和编辑单元 ID {unitId} 的多类型 Modbus 数据。</p>
       </div>
       

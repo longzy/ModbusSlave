@@ -79,7 +79,7 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
     >
       <header className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">仿真引擎: {slave.name}</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">仿真引擎: {slave.name}</h2>
           <p className="text-muted-foreground mt-1">为单元 ID {slave.unitId} 配置动态数据逻辑。</p>
         </div>
         <button

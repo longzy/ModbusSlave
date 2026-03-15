@@ -14,7 +14,7 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
   >
     <header>
       <div className="flex items-center gap-3 mb-1">
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">{slave.name}</h2>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">{slave.name}</h2>
         <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded border border-emerald-500/20">单元 ID: {slave.unitId}</span>
       </div>
       <p className="text-muted-foreground">实时监控该从站实例的运行状态。</p>

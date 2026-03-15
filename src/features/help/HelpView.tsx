@@ -30,7 +30,7 @@ export const HelpView = () => {
       className="flex flex-col h-[calc(100vh-6rem)]"
     >
       <header className="mb-8 shrink-0">
-        <h2 className="text-3xl font-bold tracking-tight">使用帮助</h2>
+        <h2 className="text-2xl font-bold tracking-tight">使用帮助</h2>
         <p className="text-muted-foreground mt-1">了解如何使用 MODBUS 从站仿真器进行测试与开发。</p>
       </header>
 

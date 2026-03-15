@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal, LayoutTemplate, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal, LayoutTemplate, Sun, Moon, Network, Code2 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
@@ -64,7 +64,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-emerald-500/30 transition-colors duration-300">
       {/* Sidebar */}
-      <aside className="fixed left-0 top-0 bottom-0 w-72 bg-card border-r border-border p-6 flex flex-col gap-8 z-20 transition-colors duration-300">
+      <aside className="fixed left-0 top-0 bottom-0 w-64 bg-card border-r border-border p-4 flex flex-col gap-6 z-20 transition-colors duration-300">
         <div className="flex items-center justify-between px-2">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
@@ -89,14 +89,14 @@ function AppContent() {
           <SidebarItem icon={Database} label="数据存储" to="/datastore" />
           <SidebarItem icon={Zap} label="动态仿真" to="/simulation" />
           <SidebarItem icon={LayoutTemplate} label="资产模板" to="/templates" />
-          <SidebarItem icon={Terminal} label="Modbus 主站" to="/master" />
+          <SidebarItem icon={Network} label="Modbus 主站" to="/master" />
           <SidebarItem icon={History} label="系统日志" to="/logs" />
-          <SidebarItem icon={Terminal} label="API 控制台" to="/api-console" />
+          <SidebarItem icon={Code2} label="API 控制台" to="/api-console" />
           <SidebarItem icon={Settings} label="系统设置" to="/settings" />
           <SidebarItem icon={BookOpen} label="使用帮助" to="/help" />
         </nav>
 
-        <div className="mt-auto pt-8 border-t border-border">
+        <div className="mt-auto pt-6 border-t border-border">
           <SlaveSelector 
             slaves={slaves} 
             selectedUnitId={selectedUnitId}
@@ -108,9 +108,9 @@ function AppContent() {
       </aside>
 
       {/* Main Content */}
-      <main className="pl-72 min-h-screen flex flex-col">
+      <main className="pl-64 min-h-screen flex flex-col">
         {/* Global Top Header */}
-        <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-12 py-4 flex items-center justify-between transition-colors duration-300">
+        <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-8 py-4 flex items-center justify-between transition-colors duration-300">
           <div className="flex items-center gap-4">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
@@ -126,7 +126,7 @@ function AppContent() {
           <CommStatsBoard stats={stats} />
         </header>
 
-        <div className="max-w-6xl w-full mx-auto p-12 flex-1">
+        <div className="max-w-6xl w-full mx-auto p-8 flex-1">
           <AnimatePresence mode="wait">
             <Routes location={location}>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />

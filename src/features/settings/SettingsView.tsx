@@ -66,7 +66,7 @@ export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImpo
     >
       <header className="flex justify-between items-end">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">系统设置</h2>
+          <h2 className="text-2xl font-bold tracking-tight">系统设置</h2>
           <p className="text-muted-foreground mt-1">Modbus 网关的全局配置。</p>
         </div>
         <div className="flex gap-3">

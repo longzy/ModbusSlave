@@ -21,13 +21,13 @@ export const Card = ({ children, title, subtitle, action }: any) => (
 export const SidebarItem = ({ icon: Icon, label, to }: any) => (
   <NavLink
     to={to}
-    className={({ isActive }) => `w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+    className={({ isActive }) => `w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition-all ${
       isActive 
         ? 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20' 
         : 'text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent'
     }`}
   >
-    <Icon size={20} />
-    <span className="font-medium">{label}</span>
+    <Icon size={18} />
+    <span className="font-medium text-sm">{label}</span>
   </NavLink>
 );
