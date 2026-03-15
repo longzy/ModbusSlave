@@ -1,5 +1,5 @@
-import { slaveManager } from '../state/SlaveManager';
-import { logger } from '../utils/Logger';
+import { slaveManager } from './SlaveManager';
+import { logger } from '../shared/Logger';
 
 // Force Git to recognize this file
 export class SimulationEngine {

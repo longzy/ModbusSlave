@@ -1,7 +1,8 @@
 import { Server as SocketServer } from 'socket.io';
-import { slaveManager } from '../state/SlaveManager';
-import { ModbusServer } from '../modbus/ModbusServer';
-import { logger } from '../utils/Logger';
+import { slaveManager } from '../slave/SlaveManager';
+import { ModbusServer } from '../slave/ModbusServer';
+import { masterManager } from '../master/MasterManager';
+import { logger } from '../shared/Logger';
 
 // Force Git to recognize this file
 export class SocketHandler {
@@ -48,6 +49,45 @@ export class SocketHandler {
       if (this.modbusServer) {
         socket.emit('modbus-stats', this.modbusServer.getStats());
       }
+
+      // Master handlers (multi-connection support)
+      socket.on('master-connect', async ({ connectionId, host, port }) => {
+        const master = masterManager.getConnection(connectionId);
+        const result = await master.connect(host, port);
+        socket.emit('master-status', { connectionId, connected: result.success, error: result.error });
+      });
+
+      socket.on('master-disconnect', async ({ connectionId }) => {
+        const master = masterManager.getConnection(connectionId);
+        await master.disconnect();
+        socket.emit('master-status', { connectionId, connected: false });
+      });
+
+      socket.on('master-read', async ({ connectionId, address, quantity, type }) => {
+        const master = masterManager.getConnection(connectionId);
+        const result = await master.readRegisters(address, quantity, type);
+        socket.emit('master-read-result', { connectionId, ...result });
+      });
+
+      socket.on('master-write', async ({ connectionId, address, value, type }) => {
+        const master = masterManager.getConnection(connectionId);
+        const result = await master.writeRegister(address, value, type);
+        socket.emit('master-write-result', { connectionId, ...result });
+      });
+
+      socket.on('master-start-polling', ({ connectionId, address, quantity, type, interval }) => {
+        masterManager.startPolling(connectionId, address, quantity, type, interval, (result) => {
+          socket.emit('master-read-result', { connectionId, ...result });
+        });
+      });
+
+      socket.on('master-stop-polling', ({ connectionId }) => {
+        masterManager.stopPolling(connectionId);
+      });
+
+      socket.on('master-remove', ({ connectionId }) => {
+        masterManager.removeConnection(connectionId);
+      });
 
       socket.on('add-slave', ({ unitId, name }) => {
         logger.info('Socket', `Adding slave: Unit ${unitId}, Name ${name}`);

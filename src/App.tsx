@@ -19,6 +19,7 @@ import { TemplateManager } from './features/templates/TemplateManager';
 import { SettingsView } from './features/settings/SettingsView';
 import { LogsView } from './features/logs/LogsView';
 import { HelpView } from './features/help/HelpView';
+import { MasterView } from './features/master/MasterView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
@@ -88,6 +89,7 @@ function AppContent() {
           <SidebarItem icon={Database} label="数据存储" to="/datastore" />
           <SidebarItem icon={Zap} label="动态仿真" to="/simulation" />
           <SidebarItem icon={LayoutTemplate} label="资产模板" to="/templates" />
+          <SidebarItem icon={Terminal} label="Modbus 主站" to="/master" />
           <SidebarItem icon={History} label="系统日志" to="/logs" />
           <SidebarItem icon={Terminal} label="API 控制台" to="/api-console" />
           <SidebarItem icon={Settings} label="系统设置" to="/settings" />
@@ -190,6 +192,11 @@ function AppContent() {
               <Route path="/api-console" element={
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <ApiConsoleView />
+                </motion.div>
+              } />
+              <Route path="/master" element={
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <MasterView />
                 </motion.div>
               } />
               <Route path="/help" element={
