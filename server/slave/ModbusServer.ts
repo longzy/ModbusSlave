@@ -1,4 +1,3 @@
-import Modbus from 'jsmodbus';
 import { Server as NetServer } from 'net';
 import ModbusRTU from 'modbus-serial';
 import { slaveManager } from './SlaveManager';
@@ -6,7 +5,6 @@ import { logger } from '../shared/Logger';
 
 // Force Git to recognize this file
 export class ModbusServer {
-  private netServer?: NetServer;
   private modbusTcpServer?: any;
   private modbusRtuServer?: any;
   private onDataChange: () => void;
@@ -67,12 +65,13 @@ export class ModbusServer {
   }
 
   private stop() {
-    if (this.netServer) {
-      this.netServer.close();
-      this.netServer = undefined;
+    if (this.modbusTcpServer) {
+      if (typeof this.modbusTcpServer.close === 'function') {
+        this.modbusTcpServer.close();
+      }
+      this.modbusTcpServer = undefined;
       logger.info('ModbusServer', 'TCP Server stopped');
     }
-    this.modbusTcpServer = undefined;
     
     if (this.modbusRtuServer) {
       if (typeof this.modbusRtuServer.close === 'function') {
@@ -81,123 +80,6 @@ export class ModbusServer {
       this.modbusRtuServer = undefined;
       logger.info('ModbusServer', 'RTU Server stopped');
     }
-  }
-
-  private startTcp(port: number) {
-    this.netServer = new NetServer();
-    
-    this.netServer.on('connection', (socket) => {
-      this.stats.connectedClients++;
-      socket.on('close', () => {
-        this.stats.connectedClients--;
-      });
-      
-      const config = slaveManager.getConfig();
-      if (config.stress.enabled && config.stress.disconnectChance > 0) {
-        if (Math.random() * 100 < config.stress.disconnectChance) {
-          logger.warn('Stress', `Randomly dropping connection from ${socket.remoteAddress}`);
-          socket.destroy();
-          return;
-        }
-      }
-      
-      // Intercept socket.emit for incoming packet loss and fragmentation
-      const originalEmit = socket.emit.bind(socket);
-      (socket as any).emit = function(event: string | symbol, ...args: any[]) {
-        if (event === 'data') {
-          const data = args[0] as Buffer;
-          const currentConfig = slaveManager.getConfig();
-          if (currentConfig.stress.enabled) {
-            // Packet Loss (Incoming)
-            if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
-              logger.warn('Stress', `Dropping incoming packet from ${socket.remoteAddress}`);
-              return false; // Stop emission
-            }
-
-            // Burst Loss (Incoming)
-            if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
-              const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
-              logger.warn('Stress', `Burst dropping ${burstSize} incoming packets from ${socket.remoteAddress}`);
-              return false; // Stop emission
-            }
-
-            // Fragmentation (Incoming)
-            if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
-              if (Buffer.isBuffer(data) && data.length > 1) {
-                logger.warn('Stress', `Fragmenting incoming packet from ${socket.remoteAddress}`);
-                const splitPoint = Math.max(1, Math.floor(data.length / 2));
-                const chunk1 = data.subarray(0, splitPoint);
-                const chunk2 = data.subarray(splitPoint);
-                
-                originalEmit('data', chunk1);
-                setTimeout(() => {
-                  if (!socket.destroyed) {
-                    originalEmit('data', chunk2);
-                  }
-                }, Math.random() * 50 + 10); // 10-60ms delay
-                return true;
-              }
-            }
-          }
-        }
-        return originalEmit(event, ...args);
-      };
-
-      // Intercept socket.write for outgoing packet loss and fragmentation
-      const originalWrite = socket.write.bind(socket);
-      (socket as any).write = function(chunk: any, encodingOrCb?: any, cb?: any) {
-        const currentConfig = slaveManager.getConfig();
-        const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb;
-        const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
-
-        if (currentConfig.stress.enabled) {
-          // Packet Loss
-          if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
-            logger.warn('Stress', `Dropping packet to ${socket.remoteAddress}`);
-            if (callback) callback();
-            return true;
-          }
-
-          // Burst Loss
-          if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
-            const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
-            logger.warn('Stress', `Burst dropping ${burstSize} packets to ${socket.remoteAddress}`);
-            if (callback) callback();
-            return true;
-          }
-
-          // Fragmentation
-          if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
-            logger.warn('Stress', `Fragmenting packet to ${socket.remoteAddress}`);
-            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding as BufferEncoding);
-            
-            if (buffer.length > 1) {
-              const splitPoint = Math.max(1, Math.floor(buffer.length / 2));
-              const chunk1 = buffer.subarray(0, splitPoint);
-              const chunk2 = buffer.subarray(splitPoint);
-              
-              originalWrite(chunk1);
-              setTimeout(() => {
-                if (!socket.destroyed) {
-                  originalWrite(chunk2, callback);
-                }
-              }, Math.random() * 50 + 10); // 10-60ms delay
-              return true;
-            }
-          }
-        }
-        
-        return originalWrite(chunk, encodingOrCb, cb);
-      };
-
-      logger.info('ModbusServer', `New TCP connection from ${socket.remoteAddress}`);
-    });
-
-    this.modbusTcpServer = new Modbus.server.TCP(this.netServer);
-    this.setupTcpHandlers();
-    this.netServer.listen(port, () => {
-      logger.info('ModbusServer', `TCP Server listening on port ${port}`);
-    });
   }
 
   private async applyStress() {
@@ -231,7 +113,6 @@ export class ModbusServer {
     }
 
     // Check address-specific exception rules
-    // If any address in the requested range has an exception rule, trigger it based on probability
     for (const rule of slave.simulationRules) {
       if (rule.type === 'exception' && rule.address >= address && rule.address < address + quantity) {
         const prob = rule.probability ?? 100;
@@ -244,35 +125,48 @@ export class ModbusServer {
     return null;
   }
 
-  private startRtu(config: any) {
-    logger.info('ModbusServer', `Starting RTU Server on ${config.path} (${config.baudRate}bps)`);
-    
-    const wrapCallback = (cb: any) => {
+  private async recordRequest(startTime: number, isError: boolean = false) {
+    const latency = Date.now() - startTime;
+    this.stats.totalRequests++;
+    this.stats.requestCountInWindow++;
+    this.stats.totalLatency += latency;
+    if (isError) this.stats.totalErrors++;
+  }
+
+  private createVector(protocol: 'TCP' | 'RTU') {
+    const wrapCallback = (cb: any, startTime: number) => {
       return async (...args: any[]) => {
         const currentConfig = slaveManager.getConfig();
+        const isError = args[0] !== null;
+        
         if (currentConfig.stress.enabled) {
           if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
-            logger.warn('Stress', `Dropping RTU response`);
+            logger.warn('Stress', `Dropping ${protocol} response`);
+            this.recordRequest(startTime, true);
             return; // Drop packet
           }
           if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
             const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
-            logger.warn('Stress', `Burst dropping ${burstSize} RTU responses`);
+            logger.warn('Stress', `Burst dropping ${burstSize} ${protocol} responses`);
+            this.recordRequest(startTime, true);
             return; // Drop packet
           }
           await this.applyStress();
         }
+        
+        this.recordRequest(startTime, isError);
         cb(...args);
       };
     };
 
-    const vector = {
+    return {
       getHoldingRegister: (addr: number, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.debug('ModbusRTU', `Read Holding Register: Unit ${unitId}, Addr ${addr}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.debug(`Modbus${protocol}`, `Read Holding Register: Unit ${unitId}, Addr ${addr}`);
         const exc = this.checkException(unitId, addr);
         if (exc !== null) {
-          logger.error('ModbusRTU', `Simulated Exception ${exc} for Unit ${unitId} at Addr ${addr}`);
+          logger.error(`Modbus${protocol}`, `Simulated Exception ${exc} for Unit ${unitId} at Addr ${addr}`);
           return wrappedCb(new Error('Simulated Exception ' + exc));
         }
         
@@ -283,16 +177,18 @@ export class ModbusServer {
         wrappedCb(null, val);
       },
       getInputRegister: (addr: number, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.debug('ModbusRTU', `Read Input Register: Unit ${unitId}, Addr ${addr}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.debug(`Modbus${protocol}`, `Read Input Register: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
         const val = (slave.inputRegisters as number[])[addr] || 0;
         wrappedCb(null, val);
       },
       setRegister: (addr: number, value: number, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.info('ModbusRTU', `Write Register: Unit ${unitId}, Addr ${addr}, Value ${value}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.info(`Modbus${protocol}`, `Write Register: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
           (slave.holdingRegisters as number[])[addr] = value;
@@ -301,22 +197,25 @@ export class ModbusServer {
         wrappedCb(null);
       },
       getCoil: (addr: number, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.debug('ModbusRTU', `Read Coil: Unit ${unitId}, Addr ${addr}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.debug(`Modbus${protocol}`, `Read Coil: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
         wrappedCb(null, (slave.coils as number[])[addr] ? true : false);
       },
       getDiscreteInput: (addr: number, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.debug('ModbusRTU', `Read Discrete Input: Unit ${unitId}, Addr ${addr}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.debug(`Modbus${protocol}`, `Read Discrete Input: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
         wrappedCb(null, (slave.discreteInputs as number[])[addr] ? true : false);
       },
       setCoil: (addr: number, value: boolean, unitId: number, cb: any) => {
-        const wrappedCb = wrapCallback(cb);
-        logger.info('ModbusRTU', `Write Coil: Unit ${unitId}, Addr ${addr}, Value ${value}`);
+        const startTime = Date.now();
+        const wrappedCb = wrapCallback(cb, startTime);
+        logger.info(`Modbus${protocol}`, `Write Coil: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
           (slave.coils as number[])[addr] = value ? 1 : 0;
@@ -325,14 +224,147 @@ export class ModbusServer {
         wrappedCb(null);
       }
     };
+  }
 
+  private startTcp(port: number) {
     try {
-      // modbus-serial ServerRTU constructor: (vector, options)
+      // @ts-ignore
+      const ServerTCP = ModbusRTU.ServerTCP;
+      if (!ServerTCP) {
+        throw new Error('ServerTCP not found in modbus-serial');
+      }
+      
+      const vector = this.createVector('TCP');
+      this.modbusTcpServer = new ServerTCP(vector, { host: '0.0.0.0', port: port, unitID: 255 });
+      
+      // Access the underlying net.Server to add stress testing and connection tracking
+      const netServer = this.modbusTcpServer._server as NetServer;
+      if (netServer) {
+        netServer.on('connection', (socket) => {
+          this.stats.connectedClients++;
+          socket.on('close', () => {
+            this.stats.connectedClients--;
+          });
+          
+          const config = slaveManager.getConfig();
+          if (config.stress.enabled && config.stress.disconnectChance > 0) {
+            if (Math.random() * 100 < config.stress.disconnectChance) {
+              logger.warn('Stress', `Randomly dropping connection from ${socket.remoteAddress}`);
+              socket.destroy();
+              return;
+            }
+          }
+          
+          // Intercept socket.emit for incoming packet loss and fragmentation
+          const originalEmit = socket.emit.bind(socket);
+          (socket as any).emit = function(event: string | symbol, ...args: any[]) {
+            if (event === 'data') {
+              const data = args[0] as Buffer;
+              const currentConfig = slaveManager.getConfig();
+              if (currentConfig.stress.enabled) {
+                // Packet Loss (Incoming)
+                if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
+                  logger.warn('Stress', `Dropping incoming packet from ${socket.remoteAddress}`);
+                  return false; // Stop emission
+                }
+
+                // Burst Loss (Incoming)
+                if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
+                  const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
+                  logger.warn('Stress', `Burst dropping ${burstSize} incoming packets from ${socket.remoteAddress}`);
+                  return false; // Stop emission
+                }
+
+                // Fragmentation (Incoming)
+                if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
+                  if (Buffer.isBuffer(data) && data.length > 1) {
+                    logger.warn('Stress', `Fragmenting incoming packet from ${socket.remoteAddress}`);
+                    const splitPoint = Math.max(1, Math.floor(data.length / 2));
+                    const chunk1 = data.subarray(0, splitPoint);
+                    const chunk2 = data.subarray(splitPoint);
+                    
+                    originalEmit('data', chunk1);
+                    setTimeout(() => {
+                      if (!socket.destroyed) {
+                        originalEmit('data', chunk2);
+                      }
+                    }, Math.random() * 50 + 10); // 10-60ms delay
+                    return true;
+                  }
+                }
+              }
+            }
+            return originalEmit(event, ...args);
+          };
+
+          // Intercept socket.write for outgoing packet loss and fragmentation
+          const originalWrite = socket.write.bind(socket);
+          (socket as any).write = function(chunk: any, encodingOrCb?: any, cb?: any) {
+            const currentConfig = slaveManager.getConfig();
+            const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb;
+            const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
+
+            if (currentConfig.stress.enabled) {
+              // Packet Loss
+              if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
+                logger.warn('Stress', `Dropping packet to ${socket.remoteAddress}`);
+                if (callback) callback();
+                return true;
+              }
+
+              // Burst Loss
+              if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
+                const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
+                logger.warn('Stress', `Burst dropping ${burstSize} packets to ${socket.remoteAddress}`);
+                if (callback) callback();
+                return true;
+              }
+
+              // Fragmentation
+              if (currentConfig.stress.fragmentationChance > 0 && Math.random() * 100 < currentConfig.stress.fragmentationChance) {
+                logger.warn('Stress', `Fragmenting packet to ${socket.remoteAddress}`);
+                const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding as BufferEncoding);
+                
+                if (buffer.length > 1) {
+                  const splitPoint = Math.max(1, Math.floor(buffer.length / 2));
+                  const chunk1 = buffer.subarray(0, splitPoint);
+                  const chunk2 = buffer.subarray(splitPoint);
+                  
+                  originalWrite(chunk1);
+                  setTimeout(() => {
+                    if (!socket.destroyed) {
+                      originalWrite(chunk2, callback);
+                    }
+                  }, Math.random() * 50 + 10); // 10-60ms delay
+                  return true;
+                }
+              }
+            }
+            
+            return originalWrite(chunk, encodingOrCb, cb);
+          };
+
+          logger.info('ModbusServer', `New TCP connection from ${socket.remoteAddress}`);
+        });
+      }
+      
+      logger.info('ModbusServer', `TCP Server listening on port ${port}`);
+    } catch (e: any) {
+      logger.error('ModbusServer', `Failed to start TCP Server: ${e.message}`);
+    }
+  }
+
+  private startRtu(config: any) {
+    logger.info('ModbusServer', `Starting RTU Server on ${config.path} (${config.baudRate}bps)`);
+    
+    try {
       // @ts-ignore
       const ServerRTU = ModbusRTU.ServerRTU;
       if (!ServerRTU) {
         throw new Error('ServerRTU not found in modbus-serial');
       }
+      
+      const vector = this.createVector('RTU');
       this.modbusRtuServer = new ServerRTU(vector, {
         path: config.path,
         baudRate: config.baudRate,
@@ -343,208 +375,5 @@ export class ModbusServer {
     } catch (e: any) {
       logger.error('ModbusServer', `Failed to start RTU Server: ${e.message}`);
     }
-  }
-
-  private async recordRequest(startTime: number, isError: boolean = false) {
-    const latency = Date.now() - startTime;
-    this.stats.totalRequests++;
-    this.stats.requestCountInWindow++;
-    this.stats.totalLatency += latency;
-    if (isError) this.stats.totalErrors++;
-  }
-
-  private setupTcpHandlers() {
-    this.modbusTcpServer.on('readHoldingRegisters', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) {
-        this.recordRequest(startTime, true);
-        return cb(exc);
-      }
-      
-      const details = {
-        unitId: request.unitId,
-        functionCode: 3,
-        address: request.address,
-        quantity: request.quantity,
-        protocol: 'TCP'
-      };
-      logger.debug('ModbusTCP', `Read Holding Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (!slave) return cb(0x0B);
-      if (slaveManager.getErrorConfig().enabled) return cb(slaveManager.getErrorConfig().errorCode);
-      
-      const start = request.address;
-      const count = request.quantity;
-      const values = [];
-      const registers = slave.holdingRegisters as number[];
-      for (let i = 0; i < count; i++) {
-        values.push(registers[start + i] || 0);
-      }
-      response.body.values = values;
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('readInputRegisters', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) {
-        this.recordRequest(startTime, true);
-        return cb(exc);
-      }
-
-      const details = {
-        unitId: request.unitId,
-        functionCode: 4,
-        address: request.address,
-        quantity: request.quantity,
-        protocol: 'TCP'
-      };
-      logger.debug('ModbusTCP', `Read Input Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (!slave) return cb(0x0B);
-      if (slaveManager.getErrorConfig().enabled) return cb(slaveManager.getErrorConfig().errorCode);
-      
-      const start = request.address;
-      const count = request.quantity;
-      const values = [];
-      const registers = slave.inputRegisters as number[];
-      for (let i = 0; i < count; i++) {
-        values.push(registers[start + i] || 0);
-      }
-      response.body.values = values;
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('writeSingleRegister', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const details = {
-        unitId: request.unitId,
-        functionCode: 6,
-        address: request.address,
-        value: request.value,
-        protocol: 'TCP'
-      };
-      logger.info('ModbusTCP', `Write Single Register: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (slave) {
-        (slave.holdingRegisters as number[])[request.address] = request.value;
-        this.onDataChange();
-      }
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('writeMultipleRegisters', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const details = {
-        unitId: request.unitId,
-        functionCode: 16,
-        address: request.address,
-        quantity: request.values.length,
-        protocol: 'TCP'
-      };
-      logger.info('ModbusTCP', `Write Multiple Registers: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.values.length}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (slave) {
-        const start = request.address;
-        const values = request.values;
-        const registers = slave.holdingRegisters as number[];
-        for (let i = 0; i < values.length; i++) {
-          registers[start + i] = values[i];
-        }
-        this.onDataChange();
-      }
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('readCoils', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) {
-        this.recordRequest(startTime, true);
-        return cb(exc);
-      }
-
-      const details = {
-        unitId: request.unitId,
-        functionCode: 1,
-        address: request.address,
-        quantity: request.quantity,
-        protocol: 'TCP'
-      };
-      logger.debug('ModbusTCP', `Read Coils: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (!slave) return cb(0x0B);
-      const start = request.address;
-      const count = request.quantity;
-      const values = [];
-      const coils = slave.coils as number[];
-      for (let i = 0; i < count; i++) {
-        values.push(coils[start + i] ? true : false);
-      }
-      response.body.values = values;
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('readDiscreteInputs', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const exc = this.checkException(request.unitId, request.address, request.quantity);
-      if (exc !== null) {
-        this.recordRequest(startTime, true);
-        return cb(exc);
-      }
-
-      const details = {
-        unitId: request.unitId,
-        functionCode: 2,
-        address: request.address,
-        quantity: request.quantity,
-        protocol: 'TCP'
-      };
-      logger.debug('ModbusTCP', `Read Discrete Inputs: Unit ${request.unitId}, Addr ${request.address}, Qty ${request.quantity}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (!slave) return cb(0x0B);
-      const start = request.address;
-      const count = request.quantity;
-      const values = [];
-      const inputs = slave.discreteInputs as number[];
-      for (let i = 0; i < count; i++) {
-        values.push(inputs[start + i] ? true : false);
-      }
-      response.body.values = values;
-      this.recordRequest(startTime);
-      cb();
-    });
-
-    this.modbusTcpServer.on('writeSingleCoil', async (request: any, response: any, cb: any) => {
-      const startTime = Date.now();
-      await this.applyStress();
-      const details = {
-        unitId: request.unitId,
-        functionCode: 5,
-        address: request.address,
-        value: request.value,
-        protocol: 'TCP'
-      };
-      logger.info('ModbusTCP', `Write Single Coil: Unit ${request.unitId}, Addr ${request.address}, Value ${request.value}`, details);
-      const slave = slaveManager.getSlave(request.unitId);
-      if (slave) {
-        (slave.coils as number[])[request.address] = request.value ? 1 : 0;
-        this.onDataChange();
-      }
-      this.recordRequest(startTime);
-      cb();
-    });
   }
 }

@@ -15,6 +15,7 @@ export class MasterManager {
 
   public startPolling(
     id: string,
+    unitId: number,
     address: number,
     quantity: number,
     type: 'holding' | 'input' | 'coil' | 'discrete',
@@ -27,10 +28,10 @@ export class MasterManager {
     logger.info('MasterManager', `Starting polling for ${id} every ${intervalMs}ms`);
     
     // Execute immediately once
-    master.readRegisters(address, quantity, type).then(onData);
+    master.readRegisters(unitId, address, quantity, type).then(onData);
 
     const timer = setInterval(async () => {
-      const result = await master.readRegisters(address, quantity, type);
+      const result = await master.readRegisters(unitId, address, quantity, type);
       onData(result);
     }, intervalMs);
     

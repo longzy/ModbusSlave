@@ -63,20 +63,20 @@ export class SocketHandler {
         socket.emit('master-status', { connectionId, connected: false });
       });
 
-      socket.on('master-read', async ({ connectionId, address, quantity, type }) => {
+      socket.on('master-read', async ({ connectionId, unitId, address, quantity, type }) => {
         const master = masterManager.getConnection(connectionId);
-        const result = await master.readRegisters(address, quantity, type);
+        const result = await master.readRegisters(unitId, address, quantity, type);
         socket.emit('master-read-result', { connectionId, ...result });
       });
 
-      socket.on('master-write', async ({ connectionId, address, value, type }) => {
+      socket.on('master-write', async ({ connectionId, unitId, address, value, type }) => {
         const master = masterManager.getConnection(connectionId);
-        const result = await master.writeRegister(address, value, type);
+        const result = await master.writeRegister(unitId, address, value, type);
         socket.emit('master-write-result', { connectionId, ...result });
       });
 
-      socket.on('master-start-polling', ({ connectionId, address, quantity, type, interval }) => {
-        masterManager.startPolling(connectionId, address, quantity, type, interval, (result) => {
+      socket.on('master-start-polling', ({ connectionId, unitId, address, quantity, type, interval }) => {
+        masterManager.startPolling(connectionId, unitId, address, quantity, type, interval, (result) => {
           socket.emit('master-read-result', { connectionId, ...result });
         });
       });

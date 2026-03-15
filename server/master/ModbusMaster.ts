@@ -11,7 +11,6 @@ export class ModbusMaster {
   async connect(host: string, port: number) {
     try {
       await this.client.connectTCP(host, { port });
-      this.client.setID(1);
       this.client.setTimeout(2000);
       this.connected = true;
       return { success: true };
@@ -26,9 +25,10 @@ export class ModbusMaster {
     this.connected = false;
   }
 
-  async readRegisters(address: number, quantity: number, type: 'holding' | 'input' | 'coil' | 'discrete') {
+  async readRegisters(unitId: number, address: number, quantity: number, type: 'holding' | 'input' | 'coil' | 'discrete') {
     if (!this.connected) return { error: 'Not connected' };
     try {
+      this.client.setID(unitId);
       if (type === 'holding') {
         const data = await this.client.readHoldingRegisters(address, quantity);
         return { data: data.data };
@@ -47,9 +47,10 @@ export class ModbusMaster {
     }
   }
 
-  async writeRegister(address: number, value: number, type: 'holding' | 'coil') {
+  async writeRegister(unitId: number, address: number, value: number, type: 'holding' | 'coil') {
     if (!this.connected) return { error: 'Not connected' };
     try {
+      this.client.setID(unitId);
       if (type === 'holding') {
         await this.client.writeRegister(address, value);
       } else {
