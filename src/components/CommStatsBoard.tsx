@@ -14,7 +14,7 @@ export const CommStatsBoard = ({ stats }: CommStatsBoardProps) => {
           <Users size={14} className="text-emerald-500" />
         </div>
         <div>
-          <div className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.15em] leading-none mb-1.5">连接数</div>
+          <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[0.15em] leading-none mb-1.5">连接数</div>
           <div className="text-sm font-black text-emerald-500 leading-none tabular-nums">{stats.connectedClients}</div>
         </div>
       </div>
@@ -24,9 +24,9 @@ export const CommStatsBoard = ({ stats }: CommStatsBoardProps) => {
           <Activity size={14} className="text-blue-500" />
         </div>
         <div>
-          <div className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.15em] leading-none mb-1.5">吞吐量</div>
+          <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[0.15em] leading-none mb-1.5">吞吐量</div>
           <div className="text-sm font-black text-blue-500 leading-none tabular-nums">
-            {stats.reqsPerSecond} <span className="text-[9px] text-zinc-700 font-bold ml-0.5">REQ/S</span>
+            {stats.reqsPerSecond} <span className="text-[9px] text-muted-foreground/40 font-bold ml-0.5">REQ/S</span>
           </div>
         </div>
       </div>
@@ -36,9 +36,9 @@ export const CommStatsBoard = ({ stats }: CommStatsBoardProps) => {
           <Clock size={14} className="text-purple-500" />
         </div>
         <div>
-          <div className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.15em] leading-none mb-1.5">延迟</div>
+          <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[0.15em] leading-none mb-1.5">延迟</div>
           <div className="text-sm font-black text-purple-500 leading-none tabular-nums">
-            {stats.avgLatency} <span className="text-[9px] text-zinc-700 font-bold ml-0.5">MS</span>
+            {stats.avgLatency} <span className="text-[9px] text-muted-foreground/40 font-bold ml-0.5">MS</span>
           </div>
         </div>
       </div>
@@ -48,9 +48,9 @@ export const CommStatsBoard = ({ stats }: CommStatsBoardProps) => {
           <AlertTriangle size={14} className="text-red-500" />
         </div>
         <div>
-          <div className="text-[9px] font-black text-zinc-600 uppercase tracking-[0.15em] leading-none mb-1.5">异常</div>
+          <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[0.15em] leading-none mb-1.5">异常</div>
           <div className="text-sm font-black text-red-500 leading-none tabular-nums">
-            {stats.errorRate}<span className="text-[9px] text-zinc-700 font-bold ml-0.5">%</span>
+            {stats.errorRate}<span className="text-[9px] text-muted-foreground/40 font-bold ml-0.5">%</span>
           </div>
         </div>
       </div>

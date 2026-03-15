@@ -43,12 +43,12 @@ export const Tooltip = ({ content }: TooltipProps) => {
       >
         <Info 
           size={12} 
-          className="text-zinc-500" 
+          className="text-muted-foreground" 
         />
       </div>
       {isVisible && createPortal(
         <div 
-          className="fixed z-[9999] w-64 p-2 text-xs text-white bg-zinc-800 rounded-lg shadow-lg"
+          className="fixed z-[9999] w-64 p-2 text-xs text-popover-foreground bg-popover border border-border rounded-lg shadow-lg"
           style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
         >
           {content}

@@ -52,16 +52,25 @@ export const TrendCharts = ({ slave, config }: TrendChartsProps) => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="time" stroke="#666" fontSize={10} />
-                <YAxis stroke="#666" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: '#18181b', border: 'none' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={10} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={10} />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: 'var(--popover)', 
+                    borderColor: 'var(--border)',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                    borderRadius: '8px'
+                  }} 
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                />
                 <Line type="monotone" dataKey="latency" stroke="#10b981" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="h-64 flex items-center justify-center text-zinc-500 text-sm">
+          <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
             等待仿真数据...
           </div>
         )}
@@ -71,16 +80,25 @@ export const TrendCharts = ({ slave, config }: TrendChartsProps) => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="time" stroke="#666" fontSize={10} />
-                <YAxis stroke="#666" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: '#18181b', border: 'none' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="time" stroke="var(--muted-foreground)" fontSize={10} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={10} />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: 'var(--popover)', 
+                    borderColor: 'var(--border)',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                    borderRadius: '8px'
+                  }} 
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                />
                 <Area type="monotone" dataKey="errorRate" stroke="#ef4444" fill="#ef4444" fillOpacity={0.3} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="h-64 flex items-center justify-center text-zinc-500 text-sm">
+          <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
             等待仿真数据...
           </div>
         )}

@@ -1,20 +1,46 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Modbus Slave Simulator
 
-# Run and deploy your AI Studio app
+这是一个功能强大的 Modbus 从站仿真器，支持 TCP 和 RTU 协议，具备实时数据监控、自动化仿真脚本和故障模拟功能。
 
-This contains everything you need to run your app locally.
+## 数据存储说明
 
-View your app in AI Studio: https://ai.studio/apps/9bd15062-8f9a-419f-b852-01fc8d9f81ea
+作为资深软件开发，本项目采用了**基于文件系统的持久化方案**，确保在服务器重启或应用更新后，您的配置和仿真数据能够完整保留。
 
-## Run Locally
+### 1. 存储机制
+- **存储介质**: 本地 JSON 文件。
+- **文件路径**: `/data/modbus_state.json`。
+- **持久化策略**: 
+  - **启动加载**: 应用启动时，`SlaveManager` 会自动读取该 JSON 文件并恢复内存状态。
+  - **实时保存**: 任何配置更改（如修改寄存器、添加从站、更新仿真规则）都会触发保存操作。
+  - **性能优化**: 采用了 **1秒防抖 (Debounce)** 机制，避免在高频数据更新（如自动化仿真运行中）时对磁盘产生过大的 I/O 压力。
 
-**Prerequisites:**  Node.js
+### 2. 存储内容
+系统持久化了以下核心数据模型：
 
+#### A. 全局配置 (Global Config)
+- **通信协议**: TCP 或 RTU 模式。
+- **网络参数**: TCP 端口号。
+- **串口参数**: 路径、波特率、数据位、停止位、校验位等。
+- **异常模拟**: 错误代码注入开关及配置。
+- **压力测试**: 抖动 (Jitter)、丢包 (Packet Loss)、断连 (Disconnect) 等高级网络仿真参数。
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+#### B. 从站实例数据 (Slave Data)
+- **基础信息**: 单元 ID (Unit ID)、设备名称。
+- **寄存器数据**: 
+  - 保持寄存器 (Holding Registers) - 1000 个点位。
+  - 输入寄存器 (Input Registers) - 1000 个点位。
+  - 线圈 (Coils) - 1000 个点位。
+  - 离散输入 (Discrete Inputs) - 1000 个点位。
+- **仿真规则 (Simulation Rules)**: 用户定义的自动化逻辑（如自增、随机、正弦波等）。
+- **点位别名 (Tags)**: 用户为特定寄存器地址定义的名称和类型映射。
+- **快照 (Snapshots)**: 用户手动保存的特定时刻寄存器状态备份。
+
+#### C. 资产模板 (Templates)
+- 预定义的设备模板，用于快速批量创建具有相同点位定义的从站。
+
+### 3. 开发建议
+- **手动备份**: 如果需要迁移环境，只需备份 `/data` 目录即可。
+- **数据一致性**: 请勿在应用运行时手动修改 `modbus_state.json`，以免发生写入冲突。
+
+---
+*由资深开发团队维护，致力于提供最可靠的工业协议仿真体验。*

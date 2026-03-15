@@ -3,8 +3,10 @@ import { motion } from 'motion/react';
 import { Terminal, Play, Code2, Copy, Check } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import ReactJson from 'react-json-view';
+import { useTheme } from '../../hooks/useTheme';
 
 export const ApiConsoleView = () => {
+  const { theme } = useTheme();
   const [method, setMethod] = useState('GET');
   const [path, setPath] = useState('/api/slaves');
   const [body, setBody] = useState('{\n  "address": 0,\n  "value": 100\n}');
@@ -65,7 +67,7 @@ export const ApiConsoleView = () => {
     >
       <header>
         <h2 className="text-3xl font-bold tracking-tight">API 控制台</h2>
-        <p className="text-zinc-500 mt-1">内置 REST API 测试工具，用于验证自动化脚本和集成。</p>
+        <p className="text-muted-foreground mt-1">内置 REST API 测试工具，用于验证自动化脚本和集成。</p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -81,7 +83,9 @@ export const ApiConsoleView = () => {
                       setPath(ep.path);
                     }}
                     className={`text-[10px] font-bold px-3 py-1.5 rounded-lg border transition-all ${
-                      method === ep.method && path === ep.path ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      method === ep.method && path === ep.path 
+                        ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' 
+                        : 'bg-muted border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground'
                     }`}
                   >
                     {ep.label}
@@ -93,7 +97,7 @@ export const ApiConsoleView = () => {
                 <select 
                   value={method}
                   onChange={(e) => setMethod(e.target.value)}
-                  className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm font-bold text-emerald-400 outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  className="bg-muted border border-border rounded-xl px-4 py-3 text-sm font-bold text-emerald-400 outline-none focus:ring-2 focus:ring-emerald-500/50"
                 >
                   <option value="GET">GET</option>
                   <option value="POST">POST</option>
@@ -102,19 +106,19 @@ export const ApiConsoleView = () => {
                   type="text"
                   value={path}
                   onChange={(e) => setPath(e.target.value)}
-                  className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm font-mono text-zinc-300 outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  className="flex-1 bg-muted border border-border rounded-xl px-4 py-3 text-sm font-mono text-foreground outline-none focus:ring-2 focus:ring-emerald-500/50"
                   placeholder="/api/..."
                 />
               </div>
 
               {method === 'POST' && (
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Request Body (JSON)</label>
+                  <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Request Body (JSON)</label>
                   <textarea 
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     rows={6}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm font-mono text-emerald-500/80 outline-none focus:ring-2 focus:ring-emerald-500/50 custom-scrollbar"
+                    className="w-full bg-background border border-border rounded-xl p-4 text-sm font-mono text-emerald-500/80 outline-none focus:ring-2 focus:ring-emerald-500/50 custom-scrollbar"
                   />
                 </div>
               )}
@@ -133,14 +137,14 @@ export const ApiConsoleView = () => {
           <div className="space-y-6">
             <Card title="Headless 模式" subtitle="自动化测试集成">
               <div className="space-y-4">
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
                 </p>
-                <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
-                  <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 flex items-center gap-2">
+                <div className="bg-muted p-3 rounded-xl border border-border">
+                  <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2 flex items-center gap-2">
                     <Code2 size={12} /> 核心 API 接口
                   </h4>
-                  <ul className="space-y-1 text-[10px] text-zinc-400 font-mono">
+                  <ul className="space-y-1 text-[10px] text-muted-foreground font-mono">
                     <li><span className="text-blue-400">GET</span> /api/slaves</li>
                     <li><span className="text-emerald-400">POST</span> /api/slaves/:id/registers</li>
                     <li><span className="text-emerald-400">POST</span> /api/slaves/:id/coils</li>
@@ -152,14 +156,14 @@ export const ApiConsoleView = () => {
 
             <Card title="OpenAPI 文档" subtitle="集成与开发指南">
               <div className="space-y-4">
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   系统自动生成 OpenAPI (Swagger) 规范，支持一键生成多种语言的客户端代码。
                 </p>
-                <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
-                  <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 flex items-center gap-2">
+                <div className="bg-muted p-3 rounded-xl border border-border">
+                  <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2 flex items-center gap-2">
                     <Code2 size={12} /> 使用说明
                   </h4>
-                  <ul className="space-y-1 text-[10px] text-zinc-400 font-mono">
+                  <ul className="space-y-1 text-[10px] text-muted-foreground font-mono">
                     <li>1. 访问 <span className="text-emerald-400">/api/docs</span></li>
                     <li>2. 查看完整接口定义</li>
                     <li>3. 使用 Swagger UI 测试</li>
@@ -171,9 +175,9 @@ export const ApiConsoleView = () => {
           </div>
         </div>
 
-        <div className="bg-black border border-zinc-800 rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-12rem)] min-h-[600px]">
-          <div className="px-6 py-4 bg-zinc-900 border-b border-zinc-800 flex justify-between items-center">
-            <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+        <div className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col h-[calc(100vh-12rem)] min-h-[600px]">
+          <div className="px-6 py-4 bg-muted/50 border-b border-border flex justify-between items-center">
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
               <Terminal size={16} />
               响应结果 (Response)
             </span>
@@ -181,7 +185,7 @@ export const ApiConsoleView = () => {
               {response && (
                 <button 
                   onClick={copyToClipboard}
-                  className="text-zinc-500 hover:text-emerald-400 transition-colors"
+                  className="text-muted-foreground hover:text-emerald-400 transition-colors"
                   title="复制 JSON"
                 >
                   {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -198,15 +202,15 @@ export const ApiConsoleView = () => {
             {response ? (
               <ReactJson 
                 src={response.data} 
-                theme="monokai" 
+                theme={theme === 'dark' ? 'monokai' : 'rgh'} 
                 collapsed={false}
                 enableClipboard={false}
                 displayDataTypes={false}
                 displayObjectSize={false}
-                style={{ backgroundColor: 'transparent' }}
+                style={{ backgroundColor: 'transparent', fontSize: '12px' }}
               />
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-zinc-700 gap-4">
+              <div className="h-full flex flex-col items-center justify-center text-muted-foreground/30 gap-4">
                 <Terminal size={48} opacity={0.2} />
                 <p className="text-sm italic">等待请求发送...</p>
               </div>

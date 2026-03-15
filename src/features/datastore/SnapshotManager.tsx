@@ -33,7 +33,7 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Camera size={18} className="text-emerald-500" />
-          <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-400">数据快照 (Snapshots)</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">数据快照 (Snapshots)</h3>
         </div>
         <button
           onClick={() => setIsCreating(true)}
@@ -52,7 +52,7 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <div className="p-4 bg-zinc-900 border border-zinc-800 rounded-xl space-y-3">
+            <div className="p-4 bg-card border border-border rounded-xl space-y-3">
               <input
                 autoFocus
                 type="text"
@@ -60,7 +60,7 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-                className="w-full bg-black border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 text-foreground"
               />
               <div className="flex gap-2">
                 <button
@@ -71,7 +71,7 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
                 </button>
                 <button
                   onClick={() => setIsCreating(false)}
-                  className="px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 py-2 rounded-lg text-xs transition-all"
+                  className="px-4 bg-muted hover:bg-muted/80 text-muted-foreground py-2 rounded-lg text-xs transition-all"
                 >
                   取消
                 </button>
@@ -83,26 +83,26 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {slave.snapshots?.length === 0 ? (
-          <div className="col-span-full py-8 border border-dashed border-zinc-800 rounded-xl text-center text-zinc-600">
+          <div className="col-span-full py-8 border border-dashed border-border rounded-xl text-center text-muted-foreground">
             <p className="text-xs">暂无快照，点击上方按钮保存当前寄存器状态。</p>
           </div>
         ) : (
           slave.snapshots?.map((snapshot) => (
             <div
               key={snapshot.id}
-              className="group relative p-3 bg-zinc-900/50 border border-zinc-800 rounded-xl hover:border-zinc-700 transition-all"
+              className="group relative p-3 bg-card/50 border border-border rounded-xl hover:border-border/80 transition-all"
             >
               <div className="flex items-start justify-between mb-2">
                 <div className="min-w-0">
-                  <h4 className="text-sm font-bold text-zinc-200 truncate pr-8">{snapshot.name}</h4>
-                  <div className="flex items-center gap-1 text-[10px] text-zinc-500 mt-0.5">
+                  <h4 className="text-sm font-bold text-foreground truncate pr-8">{snapshot.name}</h4>
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
                     <Clock size={10} />
                     {new Date(snapshot.timestamp).toLocaleString()}
                   </div>
                 </div>
                 <button
                   onClick={() => onDelete(snapshot.id)}
-                  className="absolute top-2 right-2 p-1.5 text-zinc-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                  className="absolute top-2 right-2 p-1.5 text-muted-foreground hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -113,7 +113,7 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
                 className={`w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all ${
                   lastApplied === snapshot.id
                     ? 'bg-emerald-500 text-black'
-                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                    : 'bg-muted hover:bg-muted/80 text-foreground'
                 }`}
               >
                 {lastApplied === snapshot.id ? (

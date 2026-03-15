@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal, LayoutTemplate } from 'lucide-react';
+import { LayoutDashboard, Database, Zap, Settings, Plus, X, History, BookOpen, Terminal, LayoutTemplate, Sun, Moon } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 // Hooks
 import { useModbusSocket } from './hooks/useModbusSocket';
+import { ThemeProvider, useTheme } from './hooks/useTheme';
 
 // Components
 import { SidebarItem } from './components/ui/Layout';
@@ -22,6 +23,7 @@ import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
   const { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats, clearScriptLogs } = useModbusSocket();
+  const { theme, toggleTheme } = useTheme();
   const [selectedUnitId, setSelectedUnitId] = useState(1);
   const location = useLocation();
   
@@ -34,7 +36,7 @@ function AppContent() {
     slaves.find(s => s.unitId === selectedUnitId) || slaves[0]
   , [slaves, selectedUnitId]);
 
-  if (!activeSlave) return <div className="min-h-screen bg-black flex items-center justify-center text-zinc-500">正在初始化系统...</div>;
+  if (!activeSlave) return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">正在初始化系统...</div>;
 
   const handleAddSlave = () => {
     socket?.emit('add-slave', { unitId: newSlaveUnitId, name: newSlaveName || `从站 ${newSlaveUnitId}` });
@@ -59,17 +61,26 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-zinc-200 font-sans selection:bg-emerald-500/30">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-emerald-500/30 transition-colors duration-300">
       {/* Sidebar */}
-      <aside className="fixed left-0 top-0 bottom-0 w-72 bg-black border-r border-zinc-900 p-6 flex flex-col gap-8 z-20">
-        <div className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <Zap className="text-black fill-black" size={24} />
+      <aside className="fixed left-0 top-0 bottom-0 w-72 bg-card border-r border-border p-6 flex flex-col gap-8 z-20 transition-colors duration-300">
+        <div className="flex items-center justify-between px-2">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
+              <Zap className="text-black fill-black" size={24} />
+            </div>
+            <div>
+              <h1 className="font-black text-xl tracking-tighter leading-none">MODBUS</h1>
+              <p className="text-[10px] font-bold text-muted-foreground tracking-[0.2em] mt-1 uppercase">从站仿真器</p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-black text-xl tracking-tighter leading-none">MODBUS</h1>
-            <p className="text-[10px] font-bold text-zinc-500 tracking-[0.2em] mt-1">从站仿真器</p>
-          </div>
+          <button 
+            onClick={toggleTheme}
+            className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            title={theme === 'light' ? '切换到暗色模式' : '切换到亮色模式'}
+          >
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
         </div>
 
         <nav className="space-y-1">
@@ -83,7 +94,7 @@ function AppContent() {
           <SidebarItem icon={BookOpen} label="使用帮助" to="/help" />
         </nav>
 
-        <div className="mt-auto pt-8 border-t border-zinc-900">
+        <div className="mt-auto pt-8 border-t border-border">
           <SlaveSelector 
             slaves={slaves} 
             selectedUnitId={selectedUnitId}
@@ -97,14 +108,14 @@ function AppContent() {
       {/* Main Content */}
       <main className="pl-72 min-h-screen flex flex-col">
         {/* Global Top Header */}
-        <header className="sticky top-0 z-10 bg-black/80 backdrop-blur-md border-b border-zinc-900 px-12 py-4 flex items-center justify-between">
+        <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b border-border px-12 py-4 flex items-center justify-between transition-colors duration-300">
           <div className="flex items-center gap-4">
-            <div className="px-3 py-1 bg-zinc-900 rounded-full border border-zinc-800 flex items-center gap-2">
+            <div className="px-3 py-1 bg-muted rounded-full border border-border flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Server Online</span>
+              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Server Online</span>
             </div>
-            <div className="h-4 w-px bg-zinc-800" />
-            <span className="text-xs font-bold text-zinc-500">
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-bold text-muted-foreground">
               {config?.protocol} Server : {config?.protocol === 'TCP' ? config.tcpPort : config?.rtu.path}
             </span>
           </div>
@@ -202,31 +213,31 @@ function AppContent() {
             />
             <motion.div 
               initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-              className="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl"
+              className="relative w-full max-w-md bg-card border border-border rounded-2xl p-8 shadow-2xl"
             >
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-xl font-bold">添加新从站</h3>
-                <button onClick={() => setIsAddingSlave(false)} className="text-zinc-500 hover:text-white">
+                <button onClick={() => setIsAddingSlave(false)} className="text-muted-foreground hover:text-foreground">
                   <X size={20} />
                 </button>
               </div>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">单元 ID (1-247)</label>
+                  <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">单元 ID (1-247)</label>
                   <input 
                     type="number" min="1" max="247"
                     value={newSlaveUnitId}
                     onChange={(e) => setNewSlaveUnitId(parseInt(e.target.value))}
-                    className="w-full bg-black border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase mb-1.5">设备名称</label>
+                  <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">设备名称</label>
                   <input 
                     type="text" placeholder="例如：温度传感器"
                     value={newSlaveName}
                     onChange={(e) => setNewSlaveName(e.target.value)}
-                    className="w-full bg-black border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   />
                 </div>
                 <button 
@@ -247,7 +258,9 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppContent />
+      <ThemeProvider>
+        <AppContent />
+      </ThemeProvider>
     </BrowserRouter>
   );
 }
