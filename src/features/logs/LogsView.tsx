@@ -1,21 +1,76 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Terminal, Trash2, Download, ChevronRight, ChevronDown, Binary, Info } from 'lucide-react';
+import { 
+  Terminal, 
+  Trash2, 
+  Download, 
+  ChevronRight, 
+  ChevronDown, 
+  Binary, 
+  Info, 
+  Search, 
+  Filter, 
+  Pause, 
+  Play, 
+  ArrowDown,
+  X
+} from 'lucide-react';
 import { LogEntry } from '../../hooks/useModbusSocket';
 
 interface LogsViewProps {
   logs: LogEntry[];
 }
 
-export const LogsView = ({ logs }: LogsViewProps) => {
+export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [expandedLog, setExpandedLog] = useState<number | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isPaused, setIsPaused] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [localLogs, setLocalLogs] = useState<LogEntry[]>([]);
+  const [selectedLevels, setSelectedLevels] = useState<string[]>(['INFO', 'WARN', 'ERROR', 'DEBUG']);
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
 
+  // Sync incoming logs to local state if not paused
   useEffect(() => {
-    if (scrollRef.current && expandedLog === null) {
+    if (!isPaused) {
+      setLocalLogs(incomingLogs);
+    }
+  }, [incomingLogs, isPaused]);
+
+  // Auto-scroll logic
+  useEffect(() => {
+    if (scrollRef.current && autoScroll && expandedLog === null) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [logs, expandedLog]);
+  }, [localLogs, autoScroll, expandedLog]);
+
+  const levels = ['INFO', 'WARN', 'ERROR', 'DEBUG'];
+  
+  const sources = useMemo(() => {
+    const s = new Set<string>();
+    incomingLogs.forEach(l => s.add(l.source));
+    return Array.from(s).sort();
+  }, [incomingLogs]);
+
+  const filteredLogs = useMemo(() => {
+    return localLogs.filter(log => {
+      const matchesSearch = log.message.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                           log.source.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesLevel = selectedLevels.includes(log.level);
+      const matchesSource = selectedSources.length === 0 || selectedSources.includes(log.source);
+      return matchesSearch && matchesLevel && matchesSource;
+    });
+  }, [localLogs, searchTerm, selectedLevels, selectedSources]);
+
+  const stats = useMemo(() => {
+    return {
+      INFO: localLogs.filter(l => l.level === 'INFO').length,
+      WARN: localLogs.filter(l => l.level === 'WARN').length,
+      ERROR: localLogs.filter(l => l.level === 'ERROR').length,
+      DEBUG: localLogs.filter(l => l.level === 'DEBUG').length,
+    };
+  }, [localLogs]);
 
   const getLevelColor = (level: string) => {
     switch (level) {
@@ -28,7 +83,7 @@ export const LogsView = ({ logs }: LogsViewProps) => {
   };
 
   const downloadLogs = () => {
-    const content = logs.map(l => `[${l.timestamp}] ${l.level} [${l.source}] ${l.message}`).join('\n');
+    const content = filteredLogs.map(l => `[${l.timestamp}] ${l.level} [${l.source}] ${l.message}`).join('\n');
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -52,6 +107,12 @@ export const LogsView = ({ logs }: LogsViewProps) => {
     return names[code] || `Unknown (0x${code.toString(16).toUpperCase().padStart(2, '0')})`;
   };
 
+  const toggleLevel = (level: string) => {
+    setSelectedLevels(prev => 
+      prev.includes(level) ? prev.filter(l => l !== level) : [...prev, level]
+    );
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -59,30 +120,124 @@ export const LogsView = ({ logs }: LogsViewProps) => {
       exit={{ opacity: 0, y: -10 }}
       className="h-full flex flex-col space-y-4"
     >
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">系统日志</h2>
           <p className="text-muted-foreground mt-1">实时监控 Modbus 通讯与仿真引擎状态。</p>
         </div>
-        <div className="flex gap-2">
+        
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
+            <input 
+              type="text"
+              placeholder="搜索日志..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 pr-4 py-1.5 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 w-48 md:w-64"
+            />
+            {searchTerm && (
+              <button 
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          
+          <button 
+            onClick={() => setIsPaused(!isPaused)}
+            className={`flex items-center gap-2 px-3 py-1.5 border rounded-lg text-sm transition-colors ${
+              isPaused 
+                ? 'bg-amber-500/10 border-amber-500/50 text-amber-500' 
+                : 'bg-card border-border hover:bg-accent text-muted-foreground'
+            }`}
+          >
+            {isPaused ? <Play size={14} /> : <Pause size={14} />}
+            {isPaused ? '恢复' : '暂停'}
+          </button>
+
           <button 
             onClick={downloadLogs}
             className="flex items-center gap-2 px-3 py-1.5 bg-card border border-border hover:bg-accent text-muted-foreground rounded-lg text-sm transition-colors"
           >
-            <Download size={16} />
-            导出日志
+            <Download size={14} />
+            导出
+          </button>
+          
+          <button 
+            onClick={() => setLocalLogs([])}
+            className="flex items-center gap-2 px-3 py-1.5 bg-card border border-border hover:bg-red-500/10 hover:text-red-500 text-muted-foreground rounded-lg text-sm transition-colors"
+          >
+            <Trash2 size={14} />
+            清空
           </button>
         </div>
       </header>
+
+      {/* Filters & Stats Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-card border border-border rounded-xl">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Filter size={14} className="text-muted-foreground" />
+            <span className="text-xs font-bold text-muted-foreground uppercase">级别:</span>
+          </div>
+          <div className="flex gap-1">
+            {levels.map(level => (
+              <button
+                key={level}
+                onClick={() => toggleLevel(level)}
+                className={`px-2 py-1 rounded text-[10px] font-bold transition-all ${
+                  selectedLevels.includes(level)
+                    ? getLevelColor(level).replace('text-', 'bg-').replace('-400', '-500/20') + ' ' + getLevelColor(level)
+                    : 'bg-muted text-muted-foreground/40'
+                }`}
+              >
+                {level} ({stats[level as keyof typeof stats]})
+              </button>
+            ))}
+          </div>
+          
+          {sources.length > 1 && (
+            <div className="flex items-center gap-2 ml-2">
+              <span className="text-xs font-bold text-muted-foreground uppercase">来源:</span>
+              <select 
+                className="bg-muted border-none rounded px-2 py-1 text-[10px] focus:outline-none"
+                value={selectedSources[0] || ''}
+                onChange={(e) => setSelectedSources(e.target.value ? [e.target.value] : [])}
+              >
+                <option value="">全部来源</option>
+                {sources.map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => setAutoScroll(!autoScroll)}
+            className={`flex items-center gap-2 text-[10px] font-bold uppercase transition-colors ${
+              autoScroll ? 'text-emerald-500' : 'text-muted-foreground'
+            }`}
+          >
+            <ArrowDown size={12} className={autoScroll ? 'animate-bounce' : ''} />
+            自动滚动: {autoScroll ? '开启' : '关闭'}
+          </button>
+        </div>
+      </div>
 
       <div className="flex-1 min-h-0 bg-card border border-border rounded-2xl overflow-hidden flex flex-col font-mono text-xs">
         <div className="flex items-center justify-between px-4 py-2 bg-muted/50 border-b border-border">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Terminal size={14} />
             <span>GATEWAY TERMINAL</span>
+            {isPaused && <span className="text-[10px] bg-amber-500/20 text-amber-500 px-1.5 rounded animate-pulse">已暂停更新</span>}
           </div>
           <div className="text-[10px] text-muted-foreground/60">
-            {logs.length} 条记录 | 点击报文查看协议树
+            显示 {filteredLogs.length} / {localLogs.length} 条记录 | 点击报文查看协议树
           </div>
         </div>
         
@@ -90,12 +245,13 @@ export const LogsView = ({ logs }: LogsViewProps) => {
           ref={scrollRef}
           className="flex-1 overflow-y-auto p-4 space-y-1 custom-scrollbar"
         >
-          {logs.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground/30 italic">
-              等待日志输入...
+          {filteredLogs.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-muted-foreground/30 italic space-y-2">
+              <Terminal size={32} className="opacity-10" />
+              <p>{localLogs.length === 0 ? '等待日志输入...' : '没有匹配的日志记录'}</p>
             </div>
           ) : (
-            logs.map((log, i) => (
+            filteredLogs.map((log, i) => (
               <div key={i} className="flex flex-col">
                 <div 
                   onClick={() => log.details ? setExpandedLog(expandedLog === i ? null : i) : null}
@@ -107,7 +263,7 @@ export const LogsView = ({ logs }: LogsViewProps) => {
                   <span className={`font-bold shrink-0 w-12 ${getLevelColor(log.level)}`}>
                     {log.level}
                   </span>
-                  <span className="text-muted-foreground shrink-0 w-24 truncate">
+                  <span className="text-muted-foreground shrink-0 w-24 truncate" title={log.source}>
                     [{log.source}]
                   </span>
                   <span className="text-foreground break-all flex-1">
@@ -207,3 +363,4 @@ export const LogsView = ({ logs }: LogsViewProps) => {
     </motion.div>
   );
 };
+
