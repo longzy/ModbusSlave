@@ -20,9 +20,10 @@ export const FeaturesSection = () => (
           <ul className="mt-3 space-y-1 text-sm text-muted-foreground/70 list-disc list-inside">
             <li><strong>多类型解析</strong>：支持 Int16, Uint16, Int32, Uint32, Float32 解析。</li>
             <li><strong>字节序切换</strong>：支持 ABCD, DCBA, BADC, CDAB 四种字节序配置。</li>
+            <li><strong>位级编辑 (Bit-level)</strong>：支持在寄存器视图中直接以二进制形式查看和修改单个位（Bit）。</li>
             <li><strong>实时趋势图</strong>：点击地址右侧的图表图标，可开启 20 个采样点的实时趋势监控。</li>
             <li><strong>快照管理</strong>：支持保存当前所有寄存器状态为“快照”，并可一键恢复。</li>
-            <li><strong>批量操作</strong>：支持指定地址范围的批量填充（固定值、线性增长或随机）。</li>
+            <li><strong>批量操作 (Batch Ops)</strong>：支持指定地址范围的批量填充（固定值、线性增长或随机），以及批量添加标签。</li>
             <li><strong>导入导出</strong>：支持 JSON 配置导出及 CSV 标签/数据导入。</li>
           </ul>
         </div>

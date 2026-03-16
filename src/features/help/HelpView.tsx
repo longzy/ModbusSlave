@@ -8,6 +8,8 @@ import { TemplatesSection } from './components/TemplatesSection';
 import { ScriptingSection } from './components/ScriptingSection';
 import { RtuModeSection } from './components/RtuModeSection';
 import { HeadlessSection } from './components/HeadlessSection';
+import { NetworkStressSection } from './components/NetworkStressSection';
+import { WifiOff } from 'lucide-react';
 
 export const HelpView = () => {
   const [activeSection, setActiveSection] = useState('quick-start');
@@ -17,9 +19,10 @@ export const HelpView = () => {
     { id: 'features', label: '功能模块', icon: LayoutDashboard },
     { id: 'monitoring', label: '监控与视图', icon: Activity },
     { id: 'templates', label: '资产模板与分组', icon: LayoutTemplate },
+    { id: 'network-stress', label: '网络与异常模拟', icon: WifiOff },
     { id: 'scripting', label: '脚本化仿真 (高级)', icon: Code2 },
     { id: 'rtu-mode', label: 'RTU 模式', icon: Network },
-    { id: 'headless', label: 'Headless 模式', icon: Terminal },
+    { id: 'headless', label: 'API 与 Headless', icon: Terminal },
   ];
 
   return (
@@ -68,6 +71,7 @@ export const HelpView = () => {
           {activeSection === 'features' && <FeaturesSection />}
           {activeSection === 'monitoring' && <MonitoringSection />}
           {activeSection === 'templates' && <TemplatesSection />}
+          {activeSection === 'network-stress' && <NetworkStressSection />}
           {activeSection === 'scripting' && <ScriptingSection />}
           {activeSection === 'rtu-mode' && <RtuModeSection />}
           {activeSection === 'headless' && <HeadlessSection />}

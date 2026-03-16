@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Terminal, Code2 } from 'lucide-react';
+import { Terminal, Code2, BookOpen } from 'lucide-react';
 
 export const HeadlessSection = () => (
   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
     <h3 className="text-2xl font-bold text-emerald-400 flex items-center gap-2 mb-6">
-      <Terminal size={24} /> Headless (无界面) 模式
+      <Terminal size={24} /> API 与 Headless (无界面) 模式
     </h3>
     <div className="bg-card border border-border rounded-3xl overflow-hidden">
       <div className="p-8 border-b border-border">
@@ -13,9 +13,16 @@ export const HeadlessSection = () => (
           仿真器提供完整的 REST API，允许自动化测试脚本在不打开浏览器的情况下控制仿真器状态。
           <span className="text-emerald-500 font-bold ml-2">该模式同时支持 TCP 和 RTU 协议。</span>
         </p>
-        <p className="text-sm text-muted-foreground mt-4">
-          提示：您可以使用左侧导航栏的 <strong>API 控制台</strong> 直接在浏览器中测试这些接口。
-        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground flex items-center gap-2">
+            <Terminal size={16} className="text-emerald-400" />
+            <strong>API 控制台：</strong> 您可以使用左侧导航栏的“API 控制台”直接在浏览器中测试这些接口，支持语法高亮和自动填充。
+          </p>
+          <p className="text-sm text-muted-foreground flex items-center gap-2">
+            <BookOpen size={16} className="text-blue-400" />
+            <strong>OpenAPI 文档：</strong> 访问 <a href="/api/docs" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">/api/docs</a> 查看完整的 Swagger 交互式接口文档。
+          </p>
+        </div>
       </div>
       <div className="p-8 space-y-8">
         <div>
