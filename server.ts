@@ -22,7 +22,7 @@ async function startServer() {
     cors: { origin: "*", methods: ["GET", "POST"] }
   });
 
-  const PORT = 3000;
+  const PORT = process.env.WEB_PORT ? parseInt(process.env.WEB_PORT) : 3000;
   const MODBUS_PORT = 5020;
 
   // Initialize Modules

@@ -51,6 +51,9 @@ export const HeadlessSection = () => (
           <h4 className="text-sm font-bold text-muted-foreground/60 uppercase tracking-widest mb-4 flex items-center gap-2">
             <Terminal size={14} /> 自动化测试示例 (Python)
           </h4>
+          <p className="text-xs text-muted-foreground mb-4">
+            注意：示例中的端口 <code>3000</code> 是默认的 Web 服务端口。如果您在 <code>.env</code> 文件中修改了 <code>WEB_PORT</code>，请相应替换。
+          </p>
           <pre className="bg-muted p-6 rounded-2xl border border-border font-mono text-xs leading-relaxed overflow-x-auto text-emerald-500/80">
 {`import requests
 
