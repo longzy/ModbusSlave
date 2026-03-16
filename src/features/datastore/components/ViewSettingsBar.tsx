@@ -1,5 +1,6 @@
 import React from 'react';
 import { Settings2 } from 'lucide-react';
+import { Input, Select } from '../../../components/ui';
 import { DataType, Endianness } from '../../../utils/modbusUtils';
 
 interface ViewSettingsBarProps {
@@ -38,25 +39,27 @@ export const ViewSettingsBar = ({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground whitespace-nowrap">起始地址:</span>
-          <input 
+          <Input 
             type="number" 
             min="0"
             max="65535"
             value={startAddress}
             onChange={(e) => setStartAddress(Math.max(0, parseInt(e.target.value) || 0))}
-            className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50 w-24"
+            className="w-24 px-3 py-1.5 text-xs"
+            fullWidth={false}
           />
         </div>
         
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground whitespace-nowrap">数据长度:</span>
-          <input 
+          <Input 
             type="number" 
             min="1"
             max="1000"
             value={dataLength}
             onChange={(e) => setDataLength(Math.min(1000, Math.max(1, parseInt(e.target.value) || 100)))}
-            className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50 w-24"
+            className="w-24 px-3 py-1.5 text-xs"
+            fullWidth={false}
           />
         </div>
 
@@ -65,31 +68,33 @@ export const ViewSettingsBar = ({
             <div className="hidden sm:block h-4 w-px bg-border shrink-0" />
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">数据类型:</span>
-              <select 
+              <Select 
                 value={dataType}
                 onChange={(e) => setDataType(e.target.value as DataType)}
-                className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
+                className="px-3 py-1.5 text-xs"
+                fullWidth={false}
               >
                 <option value="Int16">Int16 (1 Reg)</option>
                 <option value="Uint16">Uint16 (1 Reg)</option>
                 <option value="Int32">Int32 (2 Regs)</option>
                 <option value="Uint32">Uint32 (2 Regs)</option>
                 <option value="Float32">Float32 (2 Regs)</option>
-              </select>
+              </Select>
             </div>
             {['Int32', 'Uint32', 'Float32'].includes(dataType) && (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground whitespace-nowrap">字节序:</span>
-                <select 
+                <Select 
                   value={endianness}
                   onChange={(e) => setEndianness(e.target.value as Endianness)}
-                  className="bg-card border border-border rounded px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
+                  className="px-3 py-1.5 text-xs"
+                  fullWidth={false}
                 >
                   <option value="ABCD">Big Endian (ABCD)</option>
                   <option value="DCBA">Little Endian (DCBA)</option>
                   <option value="BADC">Mid-Big Endian (BADC)</option>
                   <option value="CDAB">Mid-Little Endian (CDAB)</option>
-                </select>
+                </Select>
               </div>
             )}
           </>
@@ -98,3 +103,4 @@ export const ViewSettingsBar = ({
     </div>
   );
 };
+

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Camera, Play, Trash2, Plus, Clock, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SlaveData, Snapshot } from '../../types/modbus';
+import { Input, Button } from '../../components/ui';
 
 interface SnapshotManagerProps {
   slave: SlaveData;
@@ -53,28 +54,29 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
             className="overflow-hidden"
           >
             <div className="p-4 bg-card border border-border rounded-xl space-y-3">
-              <input
+              <Input
                 autoFocus
                 type="text"
                 placeholder="快照名称 (如: 正常运行, 超温报警...)"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 text-foreground"
+                className="w-full px-3 py-2 text-sm"
               />
               <div className="flex gap-2">
-                <button
+                <Button
+                  variant="primary"
                   onClick={handleCreate}
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded-lg text-xs transition-all"
+                  className="flex-1"
                 >
                   确认保存
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="secondary"
                   onClick={() => setIsCreating(false)}
-                  className="px-4 bg-muted hover:bg-muted/80 text-muted-foreground py-2 rounded-lg text-xs transition-all"
                 >
                   取消
-                </button>
+                </Button>
               </div>
             </div>
           </motion.div>
@@ -135,3 +137,4 @@ export const SnapshotManager = ({ slave, onCreate, onApply, onDelete }: Snapshot
     </div>
   );
 };
+

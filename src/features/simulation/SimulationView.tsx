@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Play, Pause, Plus, Trash2, Zap, Code2, AlertTriangle, Terminal, Activity } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
+import { Input, Select, Button } from '../../components/ui';
 import { SlaveData, SimulationRule } from '../../types/modbus';
 import { ScriptLogEntry } from '../../hooks/useModbusSocket';
 import Editor, { useMonaco } from '@monaco-editor/react';
@@ -77,17 +78,15 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
           <h2 className="text-2xl font-bold tracking-tight text-foreground">仿真引擎: {slave.name}</h2>
           <p className="text-muted-foreground mt-1">为单元 ID {slave.unitId} 配置动态数据逻辑。</p>
         </div>
-        <button
+        <Button
+          variant={slave.simulationRunning ? 'danger' : 'primary'}
+          size="lg"
           onClick={() => onToggle(!slave.simulationRunning)}
-          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition-all ${
-            slave.simulationRunning 
-              ? 'bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20' 
-              : 'bg-emerald-500 hover:bg-emerald-600 text-black shadow-lg shadow-emerald-500/20'
-          }`}
+          className="gap-2"
         >
           {slave.simulationRunning ? <Pause size={20} /> : <Play size={20} />}
           {slave.simulationRunning ? '停止引擎' : '启动引擎'}
-        </button>
+        </Button>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -95,8 +94,8 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
           <Card title="添加新规则" subtitle="定义数据行为">
             <div className="space-y-4">
               <div>
-                <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">规则类型</label>
-                <select 
+                <Select 
+                  label="规则类型"
                   value={newRule.type}
                   onChange={(e) => {
                     const type = e.target.value as any;
@@ -108,36 +107,36 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
                     if (type === 'script') { defaults.script = 'if (H[0] > 100) H[1] = 1;'; }
                     setNewRule(defaults);
                   }}
-                  className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 text-foreground"
+                  className="w-full"
                 >
                   <option value="increment">自动递增</option>
                   <option value="random">随机范围</option>
                   <option value="sine">正弦波</option>
                   <option value="script">脚本逻辑 (JS)</option>
                   <option value="exception">异常注入 (Error)</option>
-                </select>
+                </Select>
               </div>
               
               {newRule.type !== 'script' && (
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">目标地址</label>
-                  <input 
+                  <Input 
+                    label="目标地址"
                     type="number"
                     value={newRule.address ?? 0}
                     onChange={(e) => setNewRule({...newRule, address: parseInt(e.target.value) || 0})}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                    className="w-full"
                   />
                 </div>
               )}
               
               {newRule.type === 'increment' && (
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">步长</label>
-                  <input 
+                  <Input 
+                    label="步长"
                     type="number"
                     value={newRule.step ?? 1}
                     onChange={(e) => setNewRule({...newRule, step: parseInt(e.target.value) || 0})}
-                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                    className="w-full"
                   />
                 </div>
               )}
@@ -145,21 +144,21 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
               {newRule.type === 'random' && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">最小值</label>
-                    <input 
+                    <Input 
+                      label="最小值"
                       type="number"
                       value={newRule.min ?? 0}
                       onChange={(e) => setNewRule({...newRule, min: parseInt(e.target.value) || 0})}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                      className="w-full"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">最大值</label>
-                    <input 
+                    <Input 
+                      label="最大值"
                       type="number"
                       value={newRule.max ?? 100}
                       onChange={(e) => setNewRule({...newRule, max: parseInt(e.target.value) || 0})}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                      className="w-full"
                     />
                   </div>
                 </div>
@@ -169,32 +168,32 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">频率 (Hz)</label>
-                      <input 
+                      <Input 
+                        label="频率 (Hz)"
                         type="number"
                         step="0.1"
                         value={newRule.frequency ?? 1}
                         onChange={(e) => setNewRule({...newRule, frequency: parseFloat(e.target.value) || 0})}
-                        className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                        className="w-full"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">振幅</label>
-                      <input 
+                      <Input 
+                        label="振幅"
                         type="number"
                         value={newRule.amplitude ?? 100}
                         onChange={(e) => setNewRule({...newRule, amplitude: parseInt(e.target.value) || 0})}
-                        className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                        className="w-full"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">偏移量</label>
-                    <input 
+                    <Input 
+                      label="偏移量"
                       type="number"
                       value={newRule.offset ?? 0}
                       onChange={(e) => setNewRule({...newRule, offset: parseInt(e.target.value) || 0})}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                      className="w-full"
                     />
                   </div>
                 </div>
@@ -231,40 +230,42 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
               {newRule.type === 'exception' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">异常码 (Hex)</label>
-                    <select 
+                    <Select 
+                      label="异常码 (Hex)"
                       value={newRule.exceptionCode ?? 0x03}
                       onChange={(e) => setNewRule({...newRule, exceptionCode: parseInt(e.target.value)})}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                      className="w-full"
                     >
                       <option value={0x01}>0x01 - 非法功能码</option>
                       <option value={0x02}>0x02 - 非法数据地址</option>
                       <option value={0x03}>0x03 - 非法数据值</option>
                       <option value={0x04}>0x04 - 从站设备故障</option>
                       <option value={0x0B}>0x0B - 网关目标设备响应失败</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">触发概率 (0-100%)</label>
-                    <input 
+                    <Input 
+                      label="触发概率 (0-100%)"
                       type="number"
                       min="0"
                       max="100"
                       value={newRule.probability ?? 100}
                       onChange={(e) => setNewRule({...newRule, probability: parseInt(e.target.value) || 0})}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none text-foreground"
+                      className="w-full"
                     />
                   </div>
                 </div>
               )}
 
-              <button
+              <Button
+                variant="outline"
+                size="lg"
                 onClick={addRule}
-                className="w-full bg-foreground hover:bg-foreground/90 text-background font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 mt-4"
+                className="w-full mt-4 gap-2 border-foreground text-foreground hover:bg-foreground hover:text-background"
               >
                 <Plus size={18} />
                 添加规则
-              </button>
+              </Button>
             </div>
           </Card>
         </div>

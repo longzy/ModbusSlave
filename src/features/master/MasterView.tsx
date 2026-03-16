@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Zap, Terminal, Power, RefreshCw, Plus, X, Server, Play, Square, Send } from 'lucide-react';
-import { Card } from '../../components/ui/Layout';
+import { Card, Button, Input, Select } from '../../components/ui';
 import { useModbusSocket } from '../../hooks/useModbusSocket';
 
 interface MasterTab {
@@ -219,50 +219,42 @@ export const MasterView = () => {
         <div className="space-y-6">
           <div className="flex gap-4 items-center bg-card p-4 rounded-xl border border-border">
             <div className="flex-1 flex gap-4 items-center">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium uppercase tracking-wider">主机地址 (IP)</label>
-                <input 
-                  value={activeTab.host} 
-                  onChange={e => updateActiveTab({ host: e.target.value })} 
-                  disabled={activeTab.connected}
-                  className="bg-background border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" 
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium uppercase tracking-wider">端口</label>
-                <input 
-                  type="number" 
-                  value={activeTab.port} 
-                  onChange={e => updateActiveTab({ port: parseInt(e.target.value) })} 
-                  disabled={activeTab.connected}
-                  className="bg-background border border-border rounded-lg px-3 py-2 text-sm w-24 focus:ring-2 focus:ring-primary/20 outline-none transition-all" 
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium uppercase tracking-wider">从站 ID (Unit ID)</label>
-                <input 
-                  type="number" 
-                  min="1"
-                  max="247"
-                  value={activeTab.unitId} 
-                  onChange={e => updateActiveTab({ unitId: parseInt(e.target.value) || 1, data: [] })} 
-                  disabled={activeTab.polling || !activeTab.connected === false}
-                  className="bg-background border border-border rounded-lg px-3 py-2 text-sm w-24 focus:ring-2 focus:ring-primary/20 outline-none transition-all" 
-                />
-              </div>
+              <Input 
+                label="主机地址 (IP)"
+                value={activeTab.host} 
+                onChange={e => updateActiveTab({ host: e.target.value })} 
+                disabled={activeTab.connected}
+              />
+              <Input 
+                label="端口"
+                type="number" 
+                value={activeTab.port} 
+                onChange={e => updateActiveTab({ port: parseInt(e.target.value) })} 
+                disabled={activeTab.connected}
+                className="w-24" 
+                fullWidth={false}
+              />
+              <Input 
+                label="从站 ID (Unit ID)"
+                type="number" 
+                min="1"
+                max="247"
+                value={activeTab.unitId} 
+                onChange={e => updateActiveTab({ unitId: parseInt(e.target.value) || 1, data: [] })} 
+                disabled={activeTab.polling || !activeTab.connected === false}
+                className="w-24" 
+                fullWidth={false}
+              />
             </div>
             <div className="pt-5">
-              <button 
+              <Button 
                 onClick={activeTab.connected ? disconnect : connect} 
-                className={`px-6 py-2 rounded-lg font-bold flex items-center gap-2 transition-all ${
-                  activeTab.connected 
-                    ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' 
-                    : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'
-                }`}
+                variant={activeTab.connected ? 'danger' : 'primary'}
+                className="px-6 py-2 rounded-lg font-bold flex items-center gap-2 transition-all"
               >
                 <Power size={16} />
                 {activeTab.connected ? '断开连接' : '建立连接'}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -284,78 +276,74 @@ export const MasterView = () => {
                 }
               >
                 <div className="flex flex-wrap gap-4 mb-4 items-end bg-muted/30 p-3 rounded-lg border border-border">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-muted-foreground font-medium">数据类型</label>
-                <select
-                  value={activeTab.readType}
-                  onChange={e => updateActiveTab({ readType: e.target.value as any, data: [] })}
-                  disabled={activeTab.polling || !activeTab.connected}
-                  className="bg-background border border-border rounded-md px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-                >
-                  <option value="coil">Coils (0x)</option>
-                  <option value="discrete">Discrete Inputs (1x)</option>
-                  <option value="input">Input Registers (3x)</option>
-                  <option value="holding">Holding Registers (4x)</option>
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium">起始地址</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={activeTab.readAddress}
-                  onChange={e => updateActiveTab({ readAddress: Math.max(0, parseInt(e.target.value) || 0), data: [] })}
-                  disabled={activeTab.polling || !activeTab.connected}
-                  className="bg-background border border-border rounded-md px-3 py-1.5 text-sm w-24 outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium">读取数量</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="125"
-                  value={activeTab.readQuantity}
-                  onChange={e => updateActiveTab({ readQuantity: Math.min(125, Math.max(1, parseInt(e.target.value) || 1)), data: [] })}
-                  disabled={activeTab.polling || !activeTab.connected}
-                  className="bg-background border border-border rounded-md px-3 py-1.5 text-sm w-24 outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-                />
-              </div>
-            </div>
+                  <Select
+                    label="数据类型"
+                    value={activeTab.readType}
+                    onChange={e => updateActiveTab({ readType: e.target.value as any, data: [] })}
+                    disabled={activeTab.polling || !activeTab.connected}
+                    fullWidth={false}
+                    className="w-48"
+                  >
+                    <option value="coil">Coils (0x)</option>
+                    <option value="discrete">Discrete Inputs (1x)</option>
+                    <option value="input">Input Registers (3x)</option>
+                    <option value="holding">Holding Registers (4x)</option>
+                  </Select>
+                  <Input
+                    label="起始地址"
+                    type="number"
+                    min="0"
+                    value={activeTab.readAddress}
+                    onChange={e => updateActiveTab({ readAddress: Math.max(0, parseInt(e.target.value) || 0), data: [] })}
+                    disabled={activeTab.polling || !activeTab.connected}
+                    className="w-24"
+                    fullWidth={false}
+                  />
+                  <Input
+                    label="读取数量"
+                    type="number"
+                    min="1"
+                    max="125"
+                    value={activeTab.readQuantity}
+                    onChange={e => updateActiveTab({ readQuantity: Math.min(125, Math.max(1, parseInt(e.target.value) || 1)), data: [] })}
+                    disabled={activeTab.polling || !activeTab.connected}
+                    className="w-24"
+                    fullWidth={false}
+                  />
+                </div>
 
             <div className="flex flex-wrap gap-4 mb-4 items-center justify-between">
               <div className="flex items-center gap-2">
-                <button 
+                <Button 
                   onClick={read} 
                   disabled={!activeTab.connected || activeTab.polling}
-                  className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-lg text-sm font-bold hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  variant="outline"
+                  className="flex items-center gap-2"
                 >
                   <RefreshCw size={16} /> 单次读取
-                </button>
+                </Button>
                 
                 <div className="h-6 w-px bg-border mx-2"></div>
                 
-                <button 
+                <Button 
                   onClick={togglePolling} 
                   disabled={!activeTab.connected}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                    activeTab.polling
-                      ? 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
-                      : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'
-                  }`}
+                  variant={activeTab.polling ? 'danger' : 'primary'}
+                  className="flex items-center gap-2"
                 >
                   {activeTab.polling ? <Square size={16} /> : <Play size={16} />}
                   {activeTab.polling ? '停止轮询' : '自动轮询'}
-                </button>
+                </Button>
                 
                 <div className="flex items-center gap-2 ml-2">
                   <span className="text-sm text-muted-foreground">间隔:</span>
-                  <input 
+                  <Input 
                     type="number" 
                     value={activeTab.interval}
                     onChange={e => updateActiveTab({ interval: Math.max(100, parseInt(e.target.value) || 1000) })}
                     disabled={activeTab.polling || !activeTab.connected}
-                    className="bg-background border border-border rounded-md px-2 py-1 text-sm w-20 focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-50"
+                    className="w-20"
+                    fullWidth={false}
                   />
                   <span className="text-sm text-muted-foreground">ms</span>
                 </div>
@@ -390,64 +378,59 @@ export const MasterView = () => {
               <Card title="写入数据" subtitle="向从站写入单个值">
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1">
-                    <label className="text-xs text-muted-foreground font-medium">目标类型</label>
-                    <select
+                    <Select
+                      label="目标类型"
                       value={activeTab.readType === 'coil' || activeTab.readType === 'discrete' ? 'coil' : 'holding'}
                       disabled
-                      className="bg-muted/50 border border-border rounded-md px-3 py-2 text-sm outline-none text-muted-foreground cursor-not-allowed"
                     >
                       <option value="coil">Coil (0x)</option>
                       <option value="holding">Holding Register (4x)</option>
-                    </select>
+                    </Select>
                     <span className="text-[10px] text-muted-foreground mt-1">
                       写入类型由当前监控的数据类型决定。
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-muted-foreground font-medium">目标地址</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={activeTab.writeAddress}
-                      onChange={e => updateActiveTab({ writeAddress: Math.max(0, parseInt(e.target.value) || 0) })}
-                      disabled={!activeTab.connected}
-                      className="bg-background border border-border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
-                    />
-                  </div>
+                  <Input
+                    label="目标地址"
+                    type="number"
+                    min="0"
+                    value={activeTab.writeAddress}
+                    onChange={e => updateActiveTab({ writeAddress: Math.max(0, parseInt(e.target.value) || 0) })}
+                    disabled={!activeTab.connected}
+                  />
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-xs text-muted-foreground font-medium">写入数值</label>
                     {activeTab.readType === 'coil' || activeTab.readType === 'discrete' ? (
-                      <select
+                      <Select
+                        label="写入数值"
                         value={activeTab.writeValue}
                         onChange={e => updateActiveTab({ writeValue: parseInt(e.target.value) })}
                         disabled={!activeTab.connected}
-                        className="bg-background border border-border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
                       >
                         <option value="1">TRUE (1)</option>
                         <option value="0">FALSE (0)</option>
-                      </select>
+                      </Select>
                     ) : (
-                      <input
+                      <Input
+                        label="写入数值"
                         type="number"
                         min="0"
                         max="65535"
                         value={activeTab.writeValue}
                         onChange={e => updateActiveTab({ writeValue: Math.min(65535, Math.max(0, parseInt(e.target.value) || 0)) })}
                         disabled={!activeTab.connected}
-                        className="bg-background border border-border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
                       />
                     )}
                   </div>
 
-                  <button
+                  <Button
                     onClick={write}
                     disabled={!activeTab.connected}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all mt-4"
+                    className="w-full flex items-center justify-center gap-2 mt-4"
                   >
                     <Send size={16} /> 发送写入请求
-                  </button>
+                  </Button>
                 </div>
               </Card>
             </div>

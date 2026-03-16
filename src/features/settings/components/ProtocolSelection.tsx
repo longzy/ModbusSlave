@@ -1,6 +1,6 @@
 import React from 'react';
 import { Network, Cpu } from 'lucide-react';
-import { Card } from '../../../components/ui/Layout';
+import { Card } from '../../../components/ui';
 import { ProtocolType } from '../../../types/modbus';
 
 interface ProtocolSelectionProps {

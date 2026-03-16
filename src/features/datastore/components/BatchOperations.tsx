@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
+import { Input, Button } from '../../../components/ui';
 
 interface BatchFillModalProps {
   isOpen: boolean;
@@ -46,40 +47,36 @@ export const BatchFillModal = ({
         </div>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">起始地址</label>
-              <input 
-                type="number" min="0" max="65535"
-                value={start}
-                onChange={(e) => setStart(parseInt(e.target.value) || 0)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">结束地址</label>
-              <input 
-                type="number" min="0" max="65535"
-                value={end}
-                onChange={(e) => setEnd(parseInt(e.target.value) || 0)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">填充数值</label>
-            <input 
-              type="number"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+            <Input 
+              label="起始地址"
+              type="number" min="0" max="65535"
+              value={start}
+              onChange={(e) => setStart(parseInt(e.target.value) || 0)}
+              className="px-4 py-3 text-sm"
+            />
+            <Input 
+              label="结束地址"
+              type="number" min="0" max="65535"
+              value={end}
+              onChange={(e) => setEnd(parseInt(e.target.value) || 0)}
+              className="px-4 py-3 text-sm"
             />
           </div>
-          <button 
+          <Input 
+            label="填充数值"
+            type="number"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="px-4 py-3 text-sm"
+          />
+          <Button 
+            variant="primary"
+            size="lg"
+            className="w-full mt-4"
             onClick={onSubmit}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-4 rounded-xl transition-all mt-4"
           >
             确认填充
-          </button>
+          </Button>
         </div>
       </motion.div>
     </div>
@@ -134,55 +131,54 @@ export const BatchTagModal = ({
         </div>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">起始地址</label>
-              <input 
-                type="number" min="0" max="65535"
-                value={start}
-                onChange={(e) => setStart(parseInt(e.target.value) || 0)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">结束地址</label>
-              <input 
-                type="number" min="0" max="65535"
-                value={end}
-                onChange={(e) => setEnd(parseInt(e.target.value) || 0)}
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-              />
-            </div>
+            <Input 
+              label="起始地址"
+              type="number" min="0" max="65535"
+              value={start}
+              onChange={(e) => setStart(parseInt(e.target.value) || 0)}
+              className="px-4 py-3 text-sm"
+            />
+            <Input 
+              label="结束地址"
+              type="number" min="0" max="65535"
+              value={end}
+              onChange={(e) => setEnd(parseInt(e.target.value) || 0)}
+              className="px-4 py-3 text-sm"
+            />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">标签前缀 (可选)</label>
-            <input 
+            <Input 
+              label="标签前缀 (可选)"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如: Sensor"
-              className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              className="px-4 py-3 text-sm"
             />
             <p className="text-[10px] text-muted-foreground mt-1">留空则不修改名称。多个地址会自动加上编号。</p>
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">分组名称 (可选)</label>
-            <input 
+            <Input 
+              label="分组名称 (可选)"
               type="text"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
               placeholder="例如: Zone_A"
-              className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              className="px-4 py-3 text-sm"
             />
             <p className="text-[10px] text-muted-foreground mt-1">留空则不修改分组。</p>
           </div>
-          <button 
+          <Button 
+            variant="primary"
+            size="lg"
+            className="w-full mt-4"
             onClick={onSubmit}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-4 rounded-xl transition-all mt-4"
           >
             确认设置
-          </button>
+          </Button>
         </div>
       </motion.div>
     </div>
   );
 };
+

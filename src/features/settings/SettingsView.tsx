@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { motion } from 'motion/react';
 import { Download, Upload } from 'lucide-react';
 import { GlobalConfig, FullConfig, SlaveData, AssetTemplate } from '../../types/modbus';
+import { Button } from '../../components/ui';
 import { ProtocolSelection } from './components/ProtocolSelection';
 import { ProtocolConfig } from './components/ProtocolConfig';
 import { ErrorSimulation } from './components/ErrorSimulation';
@@ -77,18 +78,20 @@ export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImpo
             accept=".json" 
             className="hidden" 
           />
-          <button
+          <Button
+            variant="outline"
             onClick={handleImportClick}
-            className="flex items-center gap-2 px-4 py-2 bg-card border border-border rounded-xl text-sm font-bold hover:bg-accent transition-all"
+            className="gap-2"
           >
             <Upload size={16} /> 导入配置
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
             onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-black rounded-xl text-sm font-bold hover:bg-emerald-600 transition-all"
+            className="gap-2"
           >
             <Download size={16} /> 导出配置
-          </button>
+          </Button>
         </div>
       </header>
 

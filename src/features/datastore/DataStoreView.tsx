@@ -15,7 +15,7 @@ import {
   Activity,
   Binary
 } from 'lucide-react';
-import { Card } from '../../components/ui/Layout';
+import { Card } from '../../components/ui';
 // import { useModbusStore } from '../../store/useModbusStore';
 import { DataType, Endianness, parseRegisters, writeValueToRegisters } from '../../utils/modbusUtils';
 import { DataStoreHeader } from './components/DataStoreHeader';
