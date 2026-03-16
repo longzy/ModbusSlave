@@ -322,9 +322,23 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                         </div>
                         
                         <div className="mt-4 p-2 bg-background/50 rounded border border-border">
-                          <div className="flex items-center gap-2 text-muted-foreground/60 mb-1">
-                            <Info size={10} />
-                            <span className="text-[9px] uppercase">原始报文摘要</span>
+                          <div className="flex items-center justify-between gap-2 text-muted-foreground/60 mb-1">
+                            <div className="flex items-center gap-2">
+                              <Info size={10} />
+                              <span className="text-[9px] uppercase">原始报文摘要</span>
+                            </div>
+                            <button 
+                              onClick={() => {
+                                const raw = log.details.protocol === 'TCP' 
+                                  ? `[MBAP Header] [${log.details.functionCode.toString(16).padStart(2, '0')}] [${log.details.address.toString(16).padStart(4, '0')} ${log.details.quantity?.toString(16).padStart(4, '0') || ''}]`
+                                  : `[${log.details.unitId.toString(16).padStart(2, '0')}] [${log.details.functionCode.toString(16).padStart(2, '0')}] [${log.details.address.toString(16).padStart(4, '0')} ${log.details.quantity?.toString(16).padStart(4, '0') || ''}] [CRC]`;
+                                navigator.clipboard.writeText(raw);
+                              }}
+                              className="text-[9px] hover:text-emerald-500 transition-colors flex items-center gap-1"
+                            >
+                              <Binary size={10} />
+                              复制
+                            </button>
                           </div>
                           <code className="text-[10px] text-muted-foreground break-all flex flex-wrap gap-1">
                             {log.details.protocol === 'TCP' ? (

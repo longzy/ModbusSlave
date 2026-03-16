@@ -1,14 +1,25 @@
-import ModbusRTU from 'modbus-serial';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+
+let ModbusRTU: any = null;
+try {
+  ModbusRTU = require('modbus-serial');
+} catch (e) {
+  console.error('Failed to load modbus-serial in ModbusMaster:', e);
+}
 
 export class ModbusMaster {
-  private client: ModbusRTU;
+  private client: any;
   private connected: boolean = false;
 
   constructor() {
-    this.client = new ModbusRTU();
+    if (ModbusRTU) {
+      this.client = new ModbusRTU();
+    }
   }
 
   async connect(host: string, port: number) {
+    if (!this.client) return { success: false, error: 'Modbus library not loaded' };
     try {
       await this.client.connectTCP(host, { port });
       this.client.setTimeout(2000);
@@ -21,11 +32,14 @@ export class ModbusMaster {
   }
 
   async disconnect() {
-    this.client.close();
+    if (this.client) {
+      this.client.close();
+    }
     this.connected = false;
   }
 
   async readRegisters(unitId: number, address: number, quantity: number, type: 'holding' | 'input' | 'coil' | 'discrete') {
+    if (!this.client) return { error: 'Modbus library not loaded' };
     if (!this.connected) return { error: 'Not connected' };
     try {
       this.client.setID(unitId);
@@ -37,10 +51,10 @@ export class ModbusMaster {
         return { data: data.data };
       } else if (type === 'coil') {
         const data = await this.client.readCoils(address, quantity);
-        return { data: data.data.map(b => b ? 1 : 0) };
+        return { data: data.data.map((b: any) => b ? 1 : 0) };
       } else {
         const data = await this.client.readDiscreteInputs(address, quantity);
-        return { data: data.data.map(b => b ? 1 : 0) };
+        return { data: data.data.map((b: any) => b ? 1 : 0) };
       }
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
@@ -48,6 +62,7 @@ export class ModbusMaster {
   }
 
   async writeRegister(unitId: number, address: number, value: number, type: 'holding' | 'coil') {
+    if (!this.client) return { error: 'Modbus library not loaded' };
     if (!this.connected) return { error: 'Not connected' };
     try {
       this.client.setID(unitId);

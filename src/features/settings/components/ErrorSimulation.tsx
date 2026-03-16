@@ -9,26 +9,24 @@ interface ErrorSimulationProps {
 }
 
 export const ErrorSimulation = ({ config, onUpdateConfig }: ErrorSimulationProps) => (
-  <Card title="错误仿真" subtitle="负面测试 (全局生效)">
+  <Card 
+    title="错误仿真" 
+    subtitle="负面测试 (全局生效)"
+    action={
+      <button
+        onClick={() => onUpdateConfig({ error: { ...config.error, enabled: !config.error.enabled } })}
+        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+          config.error.enabled 
+            ? 'bg-red-500/10 border-red-500 text-red-500' 
+            : 'bg-muted border-border text-muted-foreground'
+        }`}
+      >
+        <ShieldAlert size={14} />
+        {config.error.enabled ? '已启用' : '已禁用'}
+      </button>
+    }
+  >
     <div className="space-y-6">
-      <div className="flex items-center justify-between p-4 bg-red-500/5 border border-red-500/10 rounded-xl">
-        <div className="flex items-center gap-3">
-          <div className={`p-2 rounded-lg ${config.error.enabled ? 'bg-red-500 text-white' : 'bg-muted text-muted-foreground'}`}>
-            <ShieldAlert size={20} />
-          </div>
-          <div>
-            <p className="font-bold text-sm">强制异常响应</p>
-            <p className="text-xs text-muted-foreground">对所有读取请求返回错误码</p>
-          </div>
-        </div>
-        <button
-          onClick={() => onUpdateConfig({ error: { ...config.error, enabled: !config.error.enabled } })}
-          className={`w-12 h-6 rounded-full transition-all relative ${config.error.enabled ? 'bg-red-500' : 'bg-muted'}`}
-        >
-          <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${config.error.enabled ? 'right-1' : 'left-1'}`} />
-        </button>
-      </div>
-
       <div>
         <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1.5">异常代码</label>
         <select 
@@ -42,6 +40,9 @@ export const ErrorSimulation = ({ config, onUpdateConfig }: ErrorSimulationProps
           <option value={0x04}>0x04 - 从站设备故障 (Slave Device Failure)</option>
         </select>
       </div>
+      <p className="text-[10px] text-muted-foreground italic">
+        * 开启后，网关将拦截所有请求并返回指定的 Modbus 异常响应。
+      </p>
     </div>
   </Card>
 );

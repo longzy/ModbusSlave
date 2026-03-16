@@ -92,11 +92,33 @@ export const SettingsView = ({ config, slaves, templates, onUpdateConfig, onImpo
         </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <ProtocolSelection protocol={config.protocol} onProtocolChange={(protocol) => onUpdateConfig({ protocol })} />
-        <ProtocolConfig config={config} onUpdateConfig={onUpdateConfig} />
-        <ErrorSimulation config={config} onUpdateConfig={onUpdateConfig} />
-        <NetworkStressSimulation config={config} onUpdateConfig={onUpdateConfig} />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-5 space-y-8">
+          <section className="space-y-6">
+            <div className="flex items-center gap-2 px-1">
+              <div className="w-1 h-4 bg-emerald-500 rounded-full" />
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">基础通讯配置</h3>
+            </div>
+            <ProtocolSelection protocol={config.protocol} onProtocolChange={(protocol) => onUpdateConfig({ protocol })} />
+            <ProtocolConfig config={config} onUpdateConfig={onUpdateConfig} />
+          </section>
+
+          <section className="space-y-6">
+            <div className="flex items-center gap-2 px-1">
+              <div className="w-1 h-4 bg-red-500 rounded-full" />
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">异常仿真</h3>
+            </div>
+            <ErrorSimulation config={config} onUpdateConfig={onUpdateConfig} />
+          </section>
+        </div>
+
+        <div className="lg:col-span-7 space-y-6">
+          <div className="flex items-center gap-2 px-1">
+            <div className="w-1 h-4 bg-amber-500 rounded-full" />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">网络压力与稳定性测试</h3>
+          </div>
+          <NetworkStressSimulation config={config} onUpdateConfig={onUpdateConfig} />
+        </div>
       </div>
     </motion.div>
   );

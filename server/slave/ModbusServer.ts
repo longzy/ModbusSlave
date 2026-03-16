@@ -1,5 +1,19 @@
 import { Server as NetServer } from 'net';
-import ModbusRTU from 'modbus-serial';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+
+let ModbusRTU_CJS: any = null;
+try {
+  ModbusRTU_CJS = require('modbus-serial');
+} catch (e) {
+  console.error('Failed to load modbus-serial via require:', e);
+}
+
+// @ts-ignore
+const ServerTCP = ModbusRTU_CJS?.ServerTCP;
+// @ts-ignore
+const ServerSerial = ModbusRTU_CJS?.ServerSerial;
+
 import { slaveManager } from './SlaveManager';
 import { logger } from '../shared/Logger';
 
@@ -229,13 +243,13 @@ export class ModbusServer {
   private startTcp(port: number) {
     try {
       // @ts-ignore
-      const ServerTCP = ModbusRTU.ServerTCP;
-      if (!ServerTCP) {
+      const ActualServerTCP = ServerTCP || ModbusRTU_CJS?.ServerTCP;
+      if (!ActualServerTCP) {
         throw new Error('ServerTCP not found in modbus-serial');
       }
       
       const vector = this.createVector('TCP');
-      this.modbusTcpServer = new ServerTCP(vector, { host: '0.0.0.0', port: port, unitID: 255 });
+      this.modbusTcpServer = new ActualServerTCP(vector, { host: '0.0.0.0', port: port, unitID: 255 });
       
       // Access the underlying net.Server to add stress testing and connection tracking
       const netServer = this.modbusTcpServer._server as NetServer;
@@ -358,19 +372,32 @@ export class ModbusServer {
     logger.info('ModbusServer', `Starting RTU Server on ${config.path} (${config.baudRate}bps)`);
     
     try {
+      // Diagnostic log
+      logger.debug('ModbusServer', `ModbusRTU_CJS keys: ${Object.keys(ModbusRTU_CJS || {}).join(', ')}`);
+
       // @ts-ignore
-      const ServerRTU = ModbusRTU.ServerRTU;
-      if (!ServerRTU) {
-        throw new Error('ServerRTU not found in modbus-serial');
+      const ActualServerRTU = ServerSerial || ModbusRTU_CJS?.ServerSerial;
+      if (!ActualServerRTU) {
+        throw new Error('ServerSerial not found in modbus-serial');
       }
       
       const vector = this.createVector('RTU');
-      this.modbusRtuServer = new ServerRTU(vector, {
+      this.modbusRtuServer = new ActualServerRTU(vector, {
         path: config.path,
         baudRate: config.baudRate,
         dataBits: config.dataBits,
         stopBits: config.stopBits,
         parity: config.parity
+      });
+
+      if (this.modbusRtuServer._serverPath) {
+        this.modbusRtuServer._serverPath.on('error', (err: any) => {
+          logger.error('ModbusServer', `RTU Port Error: ${err.message}`);
+        });
+      }
+      
+      this.modbusRtuServer.on('error', (err: any) => {
+        logger.error('ModbusServer', `RTU Server Error: ${err.message}`);
       });
     } catch (e: any) {
       logger.error('ModbusServer', `Failed to start RTU Server: ${e.message}`);
