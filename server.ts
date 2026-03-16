@@ -4,11 +4,13 @@ import { Server as SocketServer } from 'socket.io';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import swaggerUi from 'swagger-ui-express';
 
 import { ModbusServer } from './server/slave/ModbusServer';
 import { SimulationEngine } from './server/slave/SimulationEngine';
 import { SocketHandler } from './server/api/SocketHandler';
 import { slaveManager } from './server/slave/SlaveManager';
+import { swaggerDocument } from './server/api/swagger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +42,9 @@ async function startServer() {
 
   // --- REST API for Headless / Automated Testing ---
   app.use(express.json());
+  
+  // Swagger UI
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
   // Get all slaves data
   app.get('/api/slaves', (req, res) => {

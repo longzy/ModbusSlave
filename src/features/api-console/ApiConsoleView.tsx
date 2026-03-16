@@ -50,12 +50,21 @@ export const ApiConsoleView = () => {
   };
 
   const endpoints = [
-    { method: 'GET', path: '/api/slaves', label: '获取所有从站' },
-    { method: 'GET', path: '/api/slaves/1', label: '获取从站 1 详情' },
-    { method: 'GET', path: '/api/config', label: '获取全局配置' },
-    { method: 'POST', path: '/api/config', label: '更新全局配置' },
-    { method: 'POST', path: '/api/slaves/1/registers', label: '写入从站 1 寄存器' },
-    { method: 'POST', path: '/api/slaves/1/coils', label: '写入从站 1 线圈' },
+    { method: 'GET', path: '/api/slaves', label: '获取所有从站', defaultBody: '' },
+    { method: 'GET', path: '/api/slaves/1', label: '获取从站 1 详情', defaultBody: '' },
+    { method: 'GET', path: '/api/config', label: '获取全局配置', defaultBody: '' },
+    { method: 'POST', path: '/api/config', label: '更新全局配置', defaultBody: '{\n  "tcpPort": 5020,\n  "protocol": "TCP"\n}' },
+    { method: 'POST', path: '/api/slaves/1/registers', label: '写入保持寄存器', defaultBody: '{\n  "address": 0,\n  "value": 100\n}' },
+    { method: 'POST', path: '/api/slaves/1/input-registers', label: '写入输入寄存器', defaultBody: '{\n  "address": 0,\n  "value": 100\n}' },
+    { method: 'POST', path: '/api/slaves/1/coils', label: '写入线圈', defaultBody: '{\n  "address": 0,\n  "value": true\n}' },
+    { method: 'POST', path: '/api/slaves/1/discrete-inputs', label: '写入离散输入', defaultBody: '{\n  "address": 0,\n  "value": true\n}' },
+    { method: 'POST', path: '/api/slaves/1/simulation/start', label: '启动仿真', defaultBody: '' },
+    { method: 'POST', path: '/api/slaves/1/simulation/stop', label: '停止仿真', defaultBody: '' },
+    { method: 'POST', path: '/api/slaves/1/rules', label: '更新仿真规则', defaultBody: '[\n  {\n    "id": "rule-1",\n    "type": "increment",\n    "address": 0,\n    "step": 1\n  }\n]' },
+    { method: 'GET', path: '/api/slaves/1/logs', label: '获取仿真日志', defaultBody: '' },
+    { method: 'POST', path: '/api/slaves/1/snapshots', label: '创建快照', defaultBody: '{\n  "name": "Snapshot 1"\n}' },
+    { method: 'POST', path: '/api/slaves/1/snapshots/snap-1/apply', label: '应用快照', defaultBody: '' },
+    { method: 'DELETE', path: '/api/slaves/1/snapshots/snap-1', label: '删除快照', defaultBody: '' },
   ];
 
   return (
@@ -81,6 +90,9 @@ export const ApiConsoleView = () => {
                     onClick={() => {
                       setMethod(ep.method);
                       setPath(ep.path);
+                      if (ep.defaultBody !== undefined) {
+                        setBody(ep.defaultBody);
+                      }
                     }}
                     className={`text-[10px] font-bold px-3 py-1.5 rounded-lg border transition-all ${
                       method === ep.method && path === ep.path 
@@ -164,7 +176,7 @@ export const ApiConsoleView = () => {
                     <Code2 size={12} /> 使用说明
                   </h4>
                   <ul className="space-y-1 text-[10px] text-muted-foreground font-mono">
-                    <li>1. 访问 <span className="text-emerald-400">/api/docs</span></li>
+                    <li>1. 访问 <a href="/api/docs" target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">/api/docs</a></li>
                     <li>2. 查看完整接口定义</li>
                     <li>3. 使用 Swagger UI 测试</li>
                     <li>4. 导出 JSON/YAML 规范</li>
