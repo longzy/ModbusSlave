@@ -5,6 +5,10 @@ import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import swaggerUi from 'swagger-ui-express';
+import * as dotenv from 'dotenv';
+
+// Load environment variables from .env file
+dotenv.config();
 
 import { ModbusServer } from './server/slave/ModbusServer';
 import { SimulationEngine } from './server/slave/SimulationEngine';
