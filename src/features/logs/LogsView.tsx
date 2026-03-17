@@ -113,6 +113,49 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
     );
   };
 
+  const parseHexDump = (hex: string, protocol: string) => {
+    try {
+      if (!hex || hex.length < 4) return {};
+      
+      const bytes = new Uint8Array(hex.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || []);
+      let unitId, functionCode, address, quantity, value;
+
+      const readUInt16BE = (offset: number) => (bytes[offset] << 8) | bytes[offset + 1];
+
+      if (protocol === 'TCP' && bytes.length >= 8) {
+        // MBAP Header: TransID (2), ProtoID (2), Length (2), UnitID (1)
+        unitId = bytes[6];
+        functionCode = bytes[7];
+        if (bytes.length >= 10) {
+          address = readUInt16BE(8);
+          if (functionCode === 5 || functionCode === 6) {
+            value = readUInt16BE(10);
+          } else if (functionCode === 15 || functionCode === 16) {
+            quantity = readUInt16BE(10);
+          } else if (functionCode <= 4) {
+            quantity = readUInt16BE(10);
+          }
+        }
+      } else if (protocol === 'RTU' && bytes.length >= 4) {
+        unitId = bytes[0];
+        functionCode = bytes[1];
+        if (bytes.length >= 6) {
+          address = readUInt16BE(2);
+          if (functionCode === 5 || functionCode === 6) {
+            value = readUInt16BE(4);
+          } else if (functionCode === 15 || functionCode === 16) {
+            quantity = readUInt16BE(4);
+          } else if (functionCode <= 4) {
+            quantity = readUInt16BE(4);
+          }
+        }
+      }
+      return { unitId, functionCode, address, quantity, value };
+    } catch (e) {
+      return {};
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -247,18 +290,22 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
         >
           {filteredLogs.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground/30 italic space-y-2">
-              <Terminal size={32} className="opacity-10" />
-              <p>{localLogs.length === 0 ? '等待日志输入...' : '没有匹配的日志记录'}</p>
+              <Terminal size={32} className="opacity-50" />
+              <span>暂无日志记录</span>
             </div>
           ) : (
-            filteredLogs.map((log, i) => (
+            filteredLogs.map((log, i) => {
+              const parsedHex = log.details?.hexDump ? parseHexDump(log.details.hexDump, log.details.protocol) : {};
+              const displayDetails = { ...log.details, ...parsedHex };
+
+              return (
               <div key={i} className="flex flex-col">
                 <div 
                   onClick={() => log.details ? setExpandedLog(expandedLog === i ? null : i) : null}
                   className={`group flex gap-3 hover:bg-accent/50 py-1 px-2 rounded transition-colors cursor-pointer ${expandedLog === i ? 'bg-accent' : ''}`}
                 >
                   <span className="text-muted-foreground/60 shrink-0">
-                    {new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                    {new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}
                   </span>
                   <span className={`font-bold shrink-0 w-12 ${getLevelColor(log.level)}`}>
                     {log.level}
@@ -267,7 +314,53 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                     [{log.source}]
                   </span>
                   <span className="text-foreground break-all flex-1">
-                    {log.message}
+                    {log.details?.hexDump ? (
+                      <span className="font-mono text-xs">
+                        <span className="font-bold mr-2">{log.details.direction}:</span>
+                        {(() => {
+                          const hex = log.details.hexDump;
+                          const bytes = hex.match(/.{1,2}/g) || [];
+                          const proto = log.details.protocol;
+                          
+                          if (proto === 'TCP' && bytes.length >= 8) {
+                            return (
+                              <>
+                                <span className="text-muted-foreground/40" title="MBAP Header">{bytes.slice(0, 6).join(' ')} </span>
+                                <span className="text-emerald-500" title="Unit ID">{bytes[6]} </span>
+                                <span className="text-blue-500" title="Function Code">{bytes[7]} </span>
+                                {bytes.length >= 10 ? (
+                                  <>
+                                    <span className="text-amber-500" title="Address">{bytes.slice(8, 10).join(' ')} </span>
+                                    <span className="text-foreground" title="Data">{bytes.slice(10).join(' ')}</span>
+                                  </>
+                                ) : (
+                                  <span className="text-foreground" title="Data">{bytes.slice(8).join(' ')}</span>
+                                )}
+                              </>
+                            );
+                          } else if (proto === 'RTU' && bytes.length >= 4) {
+                            return (
+                              <>
+                                <span className="text-emerald-500" title="Unit ID">{bytes[0]} </span>
+                                <span className="text-blue-500" title="Function Code">{bytes[1]} </span>
+                                {bytes.length >= 6 ? (
+                                  <>
+                                    <span className="text-amber-500" title="Address">{bytes.slice(2, 4).join(' ')} </span>
+                                    <span className="text-foreground" title="Data">{bytes.slice(4, -2).join(' ')} </span>
+                                  </>
+                                ) : (
+                                  <span className="text-foreground" title="Data">{bytes.slice(2, -2).join(' ')} </span>
+                                )}
+                                <span className="text-muted-foreground/40" title="CRC">{bytes.slice(-2).join(' ')}</span>
+                              </>
+                            );
+                          }
+                          return <span className="text-foreground tracking-widest">{bytes.join(' ')}</span>;
+                        })()}
+                      </span>
+                    ) : (
+                      log.message
+                    )}
                   </span>
                   {log.details && (
                     <div className="text-muted-foreground/40 group-hover:text-emerald-500 transition-colors">
@@ -293,30 +386,50 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-[11px]">
                           <div className="flex justify-between border-b border-border/50 pb-1">
                             <span className="text-muted-foreground">传输协议</span>
-                            <span className="text-foreground font-bold">{log.details.protocol || 'Unknown'}</span>
+                            <span className="text-foreground font-bold">{displayDetails.protocol || 'Unknown'}</span>
                           </div>
-                          <div className="flex justify-between border-b border-border/50 pb-1">
-                            <span className="text-muted-foreground">单元 ID (Unit ID)</span>
-                            <span className="text-emerald-400 font-bold">{log.details.unitId}</span>
-                          </div>
-                          <div className="flex justify-between border-b border-border/50 pb-1">
-                            <span className="text-muted-foreground">功能码 (Function)</span>
-                            <span className="text-blue-400 font-bold">{getFunctionCodeName(log.details.functionCode)}</span>
-                          </div>
-                          <div className="flex justify-between border-b border-border/50 pb-1">
-                            <span className="text-muted-foreground">起始地址 (Address)</span>
-                            <span className="text-amber-400 font-bold">{log.details.address} (0x{log.details.address.toString(16).toUpperCase().padStart(4, '0')})</span>
-                          </div>
-                          {log.details.quantity !== undefined && (
+                          {displayDetails.client && (
                             <div className="flex justify-between border-b border-border/50 pb-1">
-                              <span className="text-muted-foreground">数量 (Quantity)</span>
-                              <span className="text-foreground font-bold">{log.details.quantity}</span>
+                              <span className="text-muted-foreground">客户端 (Client)</span>
+                              <span className="text-foreground font-bold">{displayDetails.client}</span>
                             </div>
                           )}
-                          {log.details.value !== undefined && (
+                          {displayDetails.direction && (
+                            <div className="flex justify-between border-b border-border/50 pb-1">
+                              <span className="text-muted-foreground">方向 (Direction)</span>
+                              <span className={`font-bold ${displayDetails.direction === 'RX' ? 'text-blue-400' : 'text-emerald-400'}`}>
+                                {displayDetails.direction}
+                              </span>
+                            </div>
+                          )}
+                          {displayDetails.unitId !== undefined && (
+                            <div className="flex justify-between border-b border-border/50 pb-1">
+                              <span className="text-muted-foreground">单元 ID (Unit ID)</span>
+                              <span className="text-emerald-400 font-bold">{displayDetails.unitId}</span>
+                            </div>
+                          )}
+                          {displayDetails.functionCode !== undefined && (
+                            <div className="flex justify-between border-b border-border/50 pb-1">
+                              <span className="text-muted-foreground">功能码 (Function)</span>
+                              <span className="text-blue-400 font-bold">{getFunctionCodeName(displayDetails.functionCode)}</span>
+                            </div>
+                          )}
+                          {displayDetails.address !== undefined && (
+                            <div className="flex justify-between border-b border-border/50 pb-1">
+                              <span className="text-muted-foreground">起始地址 (Address)</span>
+                              <span className="text-amber-400 font-bold">{displayDetails.address} (0x{displayDetails.address.toString(16).toUpperCase().padStart(4, '0')})</span>
+                            </div>
+                          )}
+                          {displayDetails.quantity !== undefined && (
+                            <div className="flex justify-between border-b border-border/50 pb-1">
+                              <span className="text-muted-foreground">数量 (Quantity)</span>
+                              <span className="text-foreground font-bold">{displayDetails.quantity}</span>
+                            </div>
+                          )}
+                          {displayDetails.value !== undefined && (
                             <div className="flex justify-between border-b border-border/50 pb-1">
                               <span className="text-muted-foreground">写入值 (Value)</span>
-                              <span className="text-emerald-400 font-bold">{log.details.value}</span>
+                              <span className="text-emerald-400 font-bold">{displayDetails.value}</span>
                             </div>
                           )}
                         </div>
@@ -329,9 +442,9 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                             </div>
                             <button 
                               onClick={() => {
-                                const raw = log.details.protocol === 'TCP' 
-                                  ? `[MBAP Header] [${log.details.functionCode.toString(16).padStart(2, '0')}] [${log.details.address.toString(16).padStart(4, '0')} ${log.details.quantity?.toString(16).padStart(4, '0') || ''}]`
-                                  : `[${log.details.unitId.toString(16).padStart(2, '0')}] [${log.details.functionCode.toString(16).padStart(2, '0')}] [${log.details.address.toString(16).padStart(4, '0')} ${log.details.quantity?.toString(16).padStart(4, '0') || ''}] [CRC]`;
+                                const raw = displayDetails.hexDump || (displayDetails.protocol === 'TCP' 
+                                  ? `[MBAP Header] [${displayDetails.functionCode?.toString(16).padStart(2, '0')}] [${displayDetails.address?.toString(16).padStart(4, '0')} ${displayDetails.quantity?.toString(16).padStart(4, '0') || ''}]`
+                                  : `[${displayDetails.unitId?.toString(16).padStart(2, '0')}] [${displayDetails.functionCode?.toString(16).padStart(2, '0')}] [${displayDetails.address?.toString(16).padStart(4, '0')} ${displayDetails.quantity?.toString(16).padStart(4, '0') || ''}] [CRC]`);
                                 navigator.clipboard.writeText(raw);
                               }}
                               className="text-[9px] hover:text-emerald-500 transition-colors flex items-center gap-1"
@@ -340,25 +453,66 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                               复制
                             </button>
                           </div>
-                          <code className="text-[10px] text-muted-foreground break-all flex flex-wrap gap-1">
-                            {log.details.protocol === 'TCP' ? (
+                          <code className="text-[10px] text-muted-foreground break-all flex flex-wrap gap-1 font-mono">
+                            {displayDetails.hexDump ? (
+                              (() => {
+                                const hex = displayDetails.hexDump;
+                                const bytes = hex.match(/.{1,2}/g) || [];
+                                const proto = displayDetails.protocol;
+                                
+                                if (proto === 'TCP' && bytes.length >= 8) {
+                                  return (
+                                    <>
+                                      <span className="text-muted-foreground/40" title="MBAP Header">{bytes.slice(0, 6).join(' ')}</span>
+                                      <span className="text-emerald-500" title="Unit ID">{bytes[6]}</span>
+                                      <span className="text-blue-500" title="Function Code">{bytes[7]}</span>
+                                      {bytes.length >= 10 ? (
+                                        <>
+                                          <span className="text-amber-500" title="Address">{bytes.slice(8, 10).join(' ')}</span>
+                                          <span className="text-foreground" title="Data">{bytes.slice(10).join(' ')}</span>
+                                        </>
+                                      ) : (
+                                        <span className="text-foreground" title="Data">{bytes.slice(8).join(' ')}</span>
+                                      )}
+                                    </>
+                                  );
+                                } else if (proto === 'RTU' && bytes.length >= 4) {
+                                  return (
+                                    <>
+                                      <span className="text-emerald-500" title="Unit ID">{bytes[0]}</span>
+                                      <span className="text-blue-500" title="Function Code">{bytes[1]}</span>
+                                      {bytes.length >= 6 ? (
+                                        <>
+                                          <span className="text-amber-500" title="Address">{bytes.slice(2, 4).join(' ')}</span>
+                                          <span className="text-foreground" title="Data">{bytes.slice(4, -2).join(' ')}</span>
+                                        </>
+                                      ) : (
+                                        <span className="text-foreground" title="Data">{bytes.slice(2, -2).join(' ')}</span>
+                                      )}
+                                      <span className="text-muted-foreground/40" title="CRC">{bytes.slice(-2).join(' ')}</span>
+                                    </>
+                                  );
+                                }
+                                return <span className="text-foreground tracking-widest">{bytes.join(' ')}</span>;
+                              })()
+                            ) : displayDetails.protocol === 'TCP' ? (
                               <>
                                 <span className="text-muted-foreground/40" title="Transaction ID (2 bytes) | Protocol ID (2 bytes) | Length (2 bytes) | Unit ID (1 byte)">[MBAP Header]</span>
-                                <span className="text-blue-500" title="Function Code (1 byte)">[{log.details.functionCode.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-blue-500" title="Function Code (1 byte)">[{displayDetails.functionCode?.toString(16).padStart(2, '0')}]</span>
                                 <span className="text-amber-500" title="Data">
-                                  [{log.details.address.toString(16).padStart(4, '0')} 
-                                  {log.details.quantity !== undefined ? ` ${log.details.quantity.toString(16).padStart(4, '0')}` : ''}
-                                  {log.details.value !== undefined ? ` ${log.details.value.toString(16).padStart(4, '0')}` : ''}]
+                                  [{displayDetails.address?.toString(16).padStart(4, '0')} 
+                                  {displayDetails.quantity !== undefined ? ` ${displayDetails.quantity.toString(16).padStart(4, '0')}` : ''}
+                                  {displayDetails.value !== undefined ? ` ${displayDetails.value.toString(16).padStart(4, '0')}` : ''}]
                                 </span>
                               </>
                             ) : (
                               <>
-                                <span className="text-emerald-500" title="Unit ID (1 byte)">[{log.details.unitId.toString(16).padStart(2, '0')}]</span>
-                                <span className="text-blue-500" title="Function Code (1 byte)">[{log.details.functionCode.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-emerald-500" title="Unit ID (1 byte)">[{displayDetails.unitId?.toString(16).padStart(2, '0')}]</span>
+                                <span className="text-blue-500" title="Function Code (1 byte)">[{displayDetails.functionCode?.toString(16).padStart(2, '0')}]</span>
                                 <span className="text-amber-500" title="Data">
-                                  [{log.details.address.toString(16).padStart(4, '0')} 
-                                  {log.details.quantity !== undefined ? ` ${log.details.quantity.toString(16).padStart(4, '0')}` : ''}
-                                  {log.details.value !== undefined ? ` ${log.details.value.toString(16).padStart(4, '0')}` : ''}]
+                                  [{displayDetails.address?.toString(16).padStart(4, '0')} 
+                                  {displayDetails.quantity !== undefined ? ` ${displayDetails.quantity.toString(16).padStart(4, '0')}` : ''}
+                                  {displayDetails.value !== undefined ? ` ${displayDetails.value.toString(16).padStart(4, '0')}` : ''}]
                                 </span>
                                 <span className="text-muted-foreground/40" title="CRC (2 bytes)">[CRC]</span>
                               </>
@@ -370,7 +524,8 @@ export const LogsView = ({ logs: incomingLogs }: LogsViewProps) => {
                   )}
                 </AnimatePresence>
               </div>
-            ))
+            );
+            })
           )}
         </div>
       </div>

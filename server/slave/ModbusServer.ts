@@ -288,11 +288,13 @@ export class ModbusServer extends EventEmitter {
           this.clients.set(clientId, client);
           this.stats.connectedClients++;
           this.emit('clients-update', this.getClients());
+          logger.info('ModbusTCP', `New Modbus Master connected from ${socket.remoteAddress}:${socket.remotePort}`);
 
           socket.on('close', () => {
             this.clients.delete(clientId);
             this.stats.connectedClients--;
             this.emit('clients-update', this.getClients());
+            logger.info('ModbusTCP', `Modbus Master disconnected: ${clientId}`);
           });
           
           const config = slaveManager.getConfig();
@@ -309,6 +311,19 @@ export class ModbusServer extends EventEmitter {
           (socket as any).emit = function(event: string | symbol, ...args: any[]) {
             if (event === 'data') {
               const data = args[0] as Buffer;
+              
+              // Log incoming raw packet
+              if (Buffer.isBuffer(data)) {
+                const hexString = data.toString('hex').toUpperCase();
+                const spacedHex = hexString.match(/.{1,2}/g)?.join(' ') || hexString;
+                logger.debug('ModbusTCP', `RX: ${spacedHex}`, {
+                  hexDump: hexString,
+                  direction: 'RX',
+                  protocol: 'TCP',
+                  client: socket.remoteAddress
+                });
+              }
+
               const currentConfig = slaveManager.getConfig();
               if (currentConfig.stress.enabled) {
                 // Packet Loss (Incoming)
@@ -352,6 +367,20 @@ export class ModbusServer extends EventEmitter {
             const currentConfig = slaveManager.getConfig();
             const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb;
             const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
+
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding as BufferEncoding);
+            
+            // Log outgoing raw packet
+            if (Buffer.isBuffer(buffer)) {
+              const hexString = buffer.toString('hex').toUpperCase();
+              const spacedHex = hexString.match(/.{1,2}/g)?.join(' ') || hexString;
+              logger.debug('ModbusTCP', `TX: ${spacedHex}`, {
+                hexDump: hexString,
+                direction: 'TX',
+                protocol: 'TCP',
+                client: socket.remoteAddress
+              });
+            }
 
             if (currentConfig.stress.enabled) {
               // Packet Loss
@@ -426,7 +455,45 @@ export class ModbusServer extends EventEmitter {
       });
 
       if (this.modbusRtuServer._serverPath) {
-        this.modbusRtuServer._serverPath.on('error', (err: any) => {
+        const port = this.modbusRtuServer._serverPath;
+        
+        // Intercept incoming data
+        const originalEmit = port.emit.bind(port);
+        (port as any).emit = function(event: string | symbol, ...args: any[]) {
+          if (event === 'data') {
+            const data = args[0] as Buffer;
+            if (Buffer.isBuffer(data)) {
+              const hexString = data.toString('hex').toUpperCase();
+              const spacedHex = hexString.match(/.{1,2}/g)?.join(' ') || hexString;
+              logger.debug('ModbusRTU', `RX: ${spacedHex}`, {
+                hexDump: hexString,
+                direction: 'RX',
+                protocol: 'RTU',
+                client: config.path
+              });
+            }
+          }
+          return originalEmit(event, ...args);
+        };
+
+        // Intercept outgoing data
+        const originalWrite = port.write.bind(port);
+        (port as any).write = function(chunk: any, encodingOrCb?: any, cb?: any) {
+          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encodingOrCb === 'string' ? (encodingOrCb as BufferEncoding) : undefined);
+          if (Buffer.isBuffer(buffer)) {
+            const hexString = buffer.toString('hex').toUpperCase();
+            const spacedHex = hexString.match(/.{1,2}/g)?.join(' ') || hexString;
+            logger.debug('ModbusRTU', `TX: ${spacedHex}`, {
+              hexDump: hexString,
+              direction: 'TX',
+              protocol: 'RTU',
+              client: config.path
+            });
+          }
+          return originalWrite(chunk, encodingOrCb, cb);
+        };
+
+        port.on('error', (err: any) => {
           logger.error('ModbusServer', `RTU Port Error: ${err.message}`);
         });
       }

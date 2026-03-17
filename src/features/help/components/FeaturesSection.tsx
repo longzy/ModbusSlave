@@ -18,9 +18,12 @@ export const FeaturesSection = () => (
             提供直观的表格和网格视图，用于查看和修改四种标准 Modbus 数据类型：保持寄存器、输入寄存器、线圈和离散输入。
           </p>
           <ul className="mt-3 space-y-1 text-sm text-muted-foreground/70 list-disc list-inside">
+            <li><strong>虚拟滚动 (Virtual Scrolling)</strong>：针对海量数据点位（如 10,000+ 寄存器）进行了深度优化，确保界面操作始终流畅。</li>
+            <li><strong>关注列表 (Watchlist)</strong>：支持跨从站、跨数据类型收藏核心点位，在“全局概览”中集中监控关键业务数据。</li>
+            <li><strong>缩放与工程量 (Scaling)</strong>：支持配置线性缩放公式（y = kx + b），直接将寄存器原始值转换为工程单位（如：0-4000 对应 0-100%）。</li>
             <li><strong>多类型解析</strong>：支持 Int16, Uint16, Int32, Uint32, Float32 解析。</li>
             <li><strong>字节序切换</strong>：支持 ABCD, DCBA, BADC, CDAB 四种字节序配置。</li>
-            <li><strong>位级编辑 (Bit-level)</strong>：支持在寄存器视图中直接以二进制形式查看和修改单个位（Bit）。</li>
+            <li><strong>位解析与编辑 (Bit Analysis)</strong>：支持在寄存器视图中展开位详情，为每个 Bit 定义独立标签、颜色及逻辑描述。</li>
             <li><strong>实时趋势图</strong>：点击地址右侧的图表图标，可开启 20 个采样点的实时趋势监控。</li>
             <li><strong>快照管理</strong>：支持保存当前所有寄存器状态为“快照”，并可一键恢复。</li>
             <li><strong>批量操作 (Batch Ops)</strong>：支持指定地址范围的批量填充（固定值、线性增长或随机），以及批量添加标签。</li>

@@ -9,6 +9,7 @@ import { ScriptingSection } from './components/ScriptingSection';
 import { RtuModeSection } from './components/RtuModeSection';
 import { HeadlessSection } from './components/HeadlessSection';
 import { NetworkStressSection } from './components/NetworkStressSection';
+import { ProtocolSection } from './components/ProtocolSection';
 import { WifiOff } from 'lucide-react';
 
 export const HelpView = () => {
@@ -18,6 +19,7 @@ export const HelpView = () => {
     { id: 'quick-start', label: '快速开始', icon: Zap },
     { id: 'features', label: '功能模块', icon: LayoutDashboard },
     { id: 'monitoring', label: '监控与视图', icon: Activity },
+    { id: 'protocol', label: '报文抓包与分析', icon: Terminal },
     { id: 'templates', label: '资产模板与分组', icon: LayoutTemplate },
     { id: 'network-stress', label: '网络与异常模拟', icon: WifiOff },
     { id: 'scripting', label: '脚本化仿真 (高级)', icon: Code2 },
@@ -70,6 +72,7 @@ export const HelpView = () => {
           {activeSection === 'quick-start' && <QuickStartSection />}
           {activeSection === 'features' && <FeaturesSection />}
           {activeSection === 'monitoring' && <MonitoringSection />}
+          {activeSection === 'protocol' && <ProtocolSection />}
           {activeSection === 'templates' && <TemplatesSection />}
           {activeSection === 'network-stress' && <NetworkStressSection />}
           {activeSection === 'scripting' && <ScriptingSection />}

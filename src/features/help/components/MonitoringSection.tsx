@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Monitor, Activity, MousePointer2 } from 'lucide-react';
+import { Monitor, Activity, MousePointer2, Terminal } from 'lucide-react';
 
 export const MonitoringSection = () => (
   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
@@ -36,6 +36,23 @@ export const MonitoringSection = () => (
               <p className="text-xs text-muted-foreground/70">出现 Modbus 异常响应码（如 0x01, 0x02）的占比。</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="flex gap-6 p-6 bg-card border border-border rounded-2xl">
+        <div className="p-4 bg-orange-500/10 text-orange-400 rounded-xl h-fit shrink-0">
+          <Terminal size={28} />
+        </div>
+        <div>
+          <h4 className="text-lg font-bold text-foreground">报文级深度监控 (Hex Logger)</h4>
+          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+            除了宏观的通信看板，系统还提供了微观的报文级监控，帮助您精准分析每一帧 Modbus 数据。
+          </p>
+          <ul className="mt-3 space-y-1 text-sm text-muted-foreground/70 list-disc list-inside">
+            <li><strong>原始字节流</strong>：实时显示 RX/TX 原始 Hex 报文，支持语法高亮。</li>
+            <li><strong>协议树拆解</strong>：自动将二进制数据解析为功能码、地址、数值等可读字段。</li>
+            <li><strong>异常追踪</strong>：自动识别并标注 Modbus 异常响应，缩短故障排查时间。</li>
+          </ul>
         </div>
       </div>
 

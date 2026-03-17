@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Tag as TagIcon, LineChart, Star, Settings2, Info, Activity } from 'lucide-react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Tag } from '../../../types/modbus';
 import { DataType } from '../../../utils/modbusUtils';
 import { TagSettingsModal } from './TagSettingsModal';
@@ -10,6 +11,8 @@ interface DataTableProps {
   dataType: DataType;
   watchedAddresses: number[];
   onToggleWatch: (address: number) => void;
+  trendAddresses: number[];
+  onToggleTrend: (address: number) => void;
   editingCell: { type: string, address: number } | null;
   setEditingCell: (val: { type: string, address: number } | null) => void;
   editValue: string;
@@ -55,9 +58,20 @@ export const DataTable = ({
 }: DataTableProps) => {
   const isRegister = activeTab === 'holding' || activeTab === 'input';
   const [settingsTag, setSettingsTag] = useState<Tag | null>(null);
+  
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: filteredData.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 53, // Approximate row height
+    overscan: 10,
+  });
+
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   return (
-    <div className="max-h-[600px] overflow-y-auto border border-border rounded-xl custom-scrollbar">
+    <div ref={parentRef} className="max-h-[600px] overflow-y-auto border border-border rounded-xl custom-scrollbar">
       <table className="w-full text-left text-sm table-fixed">
         <thead className="bg-muted text-muted-foreground sticky top-0 z-10">
           <tr>
@@ -71,9 +85,16 @@ export const DataTable = ({
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {filteredData.map((reg) => (
+          {virtualItems.length > 0 && (
+            <tr style={{ height: `${virtualItems[0].start}px` }} />
+          )}
+          {virtualItems.map((virtualRow) => {
+            const reg = filteredData[virtualRow.index];
+            return (
             <tr 
               key={reg.address} 
+              data-index={virtualRow.index}
+              ref={rowVirtualizer.measureElement}
               className={`hover:bg-muted/30 transition-colors group cursor-pointer ${watchedAddresses.includes(reg.address) ? 'bg-amber-500/5' : ''}`}
               onClick={() => {
                 if (activeTab === 'input' || activeTab === 'discrete') return;
@@ -268,7 +289,11 @@ export const DataTable = ({
                 </div>
               </td>
             </tr>
-          ))}
+            );
+          })}
+          {virtualItems.length > 0 && (
+            <tr style={{ height: `${rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end}px` }} />
+          )}
         </tbody>
       </table>
 

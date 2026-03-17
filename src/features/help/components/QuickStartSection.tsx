@@ -25,6 +25,11 @@ export const QuickStartSection = () => (
             使用任何标准的 Modbus 主站工具（如 Modscan、Modbus Poll、QModMaster 或您自定义的脚本）连接到本机的 5020 端口，即可进行寄存器和线圈的读写测试。
           </p>
         </Card>
+        <Card title="4. 深度调试" subtitle="报文与协议分析">
+          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+            前往“系统日志”页面，您可以实时抓取每一帧原始报文。通过内置的协议树解析功能，您可以直观地查看功能码、地址和数据负载，快速定位通讯故障。
+          </p>
+        </Card>
       </div>
     </div>
   </motion.div>
