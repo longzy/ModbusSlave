@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Activity, Play, Database, Star } from 'lucide-react';
+import { Activity, Play, Database, Star, Tag as TagIcon } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, GlobalConfig } from '../../types/modbus';
 import { TrendCharts } from './TrendCharts';
@@ -69,8 +69,8 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
       </div>
     </Card>
 
-    {slave.tags?.length > 0 && (
-      <Card title="别名映射 (Tags)" subtitle="已定义的关键点位">
+    <Card title="别名映射 (Tags)" subtitle="已定义的关键点位">
+      {slave.tags?.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {slave.tags.slice(0, 6).map(tag => (
             <div key={tag.id} className="flex items-center justify-between p-3 bg-muted/30 border border-border rounded-xl">
@@ -103,12 +103,18 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
             </div>
           )}
         </div>
-      </Card>
-    )}
+      ) : (
+        <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+          <TagIcon size={32} className="mb-2 opacity-20" />
+          <p className="text-sm">暂无别名映射</p>
+          <p className="text-xs opacity-60 mt-1">请在数据存储页面为寄存器添加别名</p>
+        </div>
+      )}
+    </Card>
 
     {/* Watchlist Summary */}
-    {(slave.watchlist || []).length > 0 && (
-      <Card title="关注列表 (Watchlist)" subtitle="实时数据监控">
+    <Card title="关注列表 (Watchlist)" subtitle="实时数据监控">
+      {(slave.watchlist || []).length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {slave.watchlist.map(item => {
             const tag = slave.tags?.find(t => t.address === item.address && t.type === item.type);
@@ -151,8 +157,14 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
             );
           })}
         </div>
-      </Card>
-    )}
+      ) : (
+        <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+          <Star size={32} className="mb-2 opacity-20" />
+          <p className="text-sm">暂无关注点位</p>
+          <p className="text-xs opacity-60 mt-1">请在数据存储页面点击星号收藏关键数据</p>
+        </div>
+      )}
+    </Card>
 
     <TrendCharts slave={slave} config={config} />
   </motion.div>
