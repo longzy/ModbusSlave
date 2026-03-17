@@ -78,6 +78,11 @@ export interface Snapshot {
   discreteInputs: number[];
 }
 
+export interface WatchlistItem {
+  type: 'holding' | 'input' | 'coil' | 'discrete';
+  address: number;
+}
+
 export interface SlaveData {
   id: string;
   unitId: number;
@@ -90,6 +95,7 @@ export interface SlaveData {
   simulationRules: SimulationRule[];
   tags: Tag[];
   snapshots: Snapshot[];
+  watchlist?: WatchlistItem[];
 }
 
 export interface ErrorConfig {

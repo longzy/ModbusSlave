@@ -51,6 +51,7 @@ export class SlaveManager {
           parsed.slaves.forEach((slave: SlaveData) => {
             if (!slave.tags) slave.tags = [];
             if (!slave.snapshots) slave.snapshots = [];
+            if (!slave.watchlist) slave.watchlist = [];
             this.slaves.set(slave.unitId, slave);
           });
         }
@@ -120,7 +121,8 @@ export class SlaveManager {
         }
       ],
       tags: [],
-      snapshots: []
+      snapshots: [],
+      watchlist: []
     };
     this.slaves.set(unitId, slave);
     this.save();
@@ -188,6 +190,14 @@ export class SlaveManager {
     const slave = this.slaves.get(unitId);
     if (slave) {
       slave.tags = tags;
+      this.save();
+    }
+  }
+
+  public updateWatchlist(unitId: number, watchlist: any[]) {
+    const slave = this.slaves.get(unitId);
+    if (slave) {
+      slave.watchlist = watchlist;
       this.save();
     }
   }

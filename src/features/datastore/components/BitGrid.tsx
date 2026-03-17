@@ -1,5 +1,5 @@
 import React from 'react';
-import { LineChart, Tag as TagIcon } from 'lucide-react';
+import { LineChart, Tag as TagIcon, Star } from 'lucide-react';
 
 interface BitGridProps {
   activeTab: string;
@@ -60,12 +60,12 @@ export const BitGrid = ({
             }}
             className={`absolute top-1 left-1 p-1 rounded transition-opacity ${
               watchedAddresses.includes(item.address) 
-                ? 'bg-emerald-500/20 text-emerald-400 opacity-100' 
+                ? 'bg-amber-500/20 text-amber-500 opacity-100' 
                 : 'bg-background/50 text-muted-foreground opacity-0 group-hover/btn:opacity-100'
             }`}
-            title="查看趋势"
+            title="加入关注列表"
           >
-            <LineChart size={8} />
+            <Star size={8} fill={watchedAddresses.includes(item.address) ? "currentColor" : "none"} />
           </button>
 
           {/* Tag Edit Trigger */}

@@ -28,6 +28,16 @@ export class SocketHandler {
 
   public setModbusServer(server: ModbusServer) {
     this.modbusServer = server;
+    
+    // Listen for client updates
+    server.on('clients-update', (clients) => {
+      this.io.emit('modbus-clients', clients);
+    });
+
+    // Listen for activity
+    server.on('activity', (activity) => {
+      this.io.emit('modbus-activity', activity);
+    });
   }
 
   public broadcastUpdate() {
@@ -48,6 +58,7 @@ export class SocketHandler {
       socket.emit('templates-update', slaveManager.getTemplates());
       if (this.modbusServer) {
         socket.emit('modbus-stats', this.modbusServer.getStats());
+        socket.emit('modbus-clients', this.modbusServer.getClients());
       }
 
       // Master handlers (multi-connection support)
@@ -130,6 +141,12 @@ export class SocketHandler {
       socket.on('update-tags', ({ unitId, tags }) => {
         logger.info('Socket', `Update tags: Unit ${unitId}, Tags count ${tags.length}`);
         slaveManager.updateTags(unitId, tags);
+        this.broadcastUpdate();
+      });
+
+      socket.on('update-watchlist', ({ unitId, watchlist }) => {
+        logger.info('Socket', `Update watchlist: Unit ${unitId}, Items count ${watchlist.length}`);
+        slaveManager.updateWatchlist(unitId, watchlist);
         this.broadcastUpdate();
       });
 

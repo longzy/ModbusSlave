@@ -1,5 +1,6 @@
-import { Server as NetServer } from 'net';
+import { Server as NetServer, Socket } from 'net';
 import { createRequire } from 'module';
+import { EventEmitter } from 'events';
 const require = createRequire(import.meta.url);
 
 let ModbusRTU_CJS: any = null;
@@ -17,11 +18,19 @@ const ServerSerial = ModbusRTU_CJS?.ServerSerial;
 import { slaveManager } from './SlaveManager';
 import { logger } from '../shared/Logger';
 
+export interface ModbusClient {
+  id: string;
+  address: string;
+  port: number;
+  connectTime: number;
+}
+
 // Force Git to recognize this file
-export class ModbusServer {
+export class ModbusServer extends EventEmitter {
   private modbusTcpServer?: any;
   private modbusRtuServer?: any;
   private onDataChange: () => void;
+  private clients: Map<string, ModbusClient> = new Map();
   private stats = {
     connectedClients: 0,
     totalRequests: 0,
@@ -36,9 +45,14 @@ export class ModbusServer {
   private statsInterval?: NodeJS.Timeout;
 
   constructor(onDataChange: () => void) {
+    super();
     this.onDataChange = onDataChange;
     this.restart();
     this.startStatsInterval();
+  }
+
+  public getClients(): ModbusClient[] {
+    return Array.from(this.clients.values());
   }
 
   private startStatsInterval() {
@@ -139,16 +153,24 @@ export class ModbusServer {
     return null;
   }
 
-  private async recordRequest(startTime: number, isError: boolean = false) {
+  private async recordRequest(startTime: number, isError: boolean = false, type?: string, unitId?: number, address?: number) {
     const latency = Date.now() - startTime;
     this.stats.totalRequests++;
     this.stats.requestCountInWindow++;
     this.stats.totalLatency += latency;
     if (isError) this.stats.totalErrors++;
+
+    this.emit('activity', {
+      type: type || 'unknown',
+      unitId,
+      address,
+      timestamp: Date.now(),
+      isError
+    });
   }
 
   private createVector(protocol: 'TCP' | 'RTU') {
-    const wrapCallback = (cb: any, startTime: number) => {
+    const wrapCallback = (cb: any, startTime: number, type: string, unitId: number, address: number) => {
       return async (...args: any[]) => {
         const currentConfig = slaveManager.getConfig();
         const isError = args[0] !== null;
@@ -156,19 +178,19 @@ export class ModbusServer {
         if (currentConfig.stress.enabled) {
           if (currentConfig.stress.packetLossChance > 0 && Math.random() * 100 < currentConfig.stress.packetLossChance) {
             logger.warn('Stress', `Dropping ${protocol} response`);
-            this.recordRequest(startTime, true);
+            this.recordRequest(startTime, true, type, unitId, address);
             return; // Drop packet
           }
           if (currentConfig.stress.burstLossFrequency > 0 && Math.random() * 100 < currentConfig.stress.burstLossFrequency) {
             const burstSize = Math.floor(Math.random() * (currentConfig.stress.burstLossSize || 1)) + 1;
             logger.warn('Stress', `Burst dropping ${burstSize} ${protocol} responses`);
-            this.recordRequest(startTime, true);
+            this.recordRequest(startTime, true, type, unitId, address);
             return; // Drop packet
           }
           await this.applyStress();
         }
         
-        this.recordRequest(startTime, isError);
+        this.recordRequest(startTime, isError, type, unitId, address);
         cb(...args);
       };
     };
@@ -176,7 +198,7 @@ export class ModbusServer {
     return {
       getHoldingRegister: (addr: number, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'read-holding', unitId, addr);
         logger.debug(`Modbus${protocol}`, `Read Holding Register: Unit ${unitId}, Addr ${addr}`);
         const exc = this.checkException(unitId, addr);
         if (exc !== null) {
@@ -192,7 +214,7 @@ export class ModbusServer {
       },
       getInputRegister: (addr: number, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'read-input', unitId, addr);
         logger.debug(`Modbus${protocol}`, `Read Input Register: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
@@ -201,7 +223,7 @@ export class ModbusServer {
       },
       setRegister: (addr: number, value: number, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'write-holding', unitId, addr);
         logger.info(`Modbus${protocol}`, `Write Register: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
@@ -212,7 +234,7 @@ export class ModbusServer {
       },
       getCoil: (addr: number, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'read-coil', unitId, addr);
         logger.debug(`Modbus${protocol}`, `Read Coil: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
@@ -220,7 +242,7 @@ export class ModbusServer {
       },
       getDiscreteInput: (addr: number, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'read-discrete', unitId, addr);
         logger.debug(`Modbus${protocol}`, `Read Discrete Input: Unit ${unitId}, Addr ${addr}`);
         const slave = slaveManager.getSlave(unitId);
         if (!slave) return wrappedCb(new Error('Invalid Unit ID'));
@@ -228,7 +250,7 @@ export class ModbusServer {
       },
       setCoil: (addr: number, value: boolean, unitId: number, cb: any) => {
         const startTime = Date.now();
-        const wrappedCb = wrapCallback(cb, startTime);
+        const wrappedCb = wrapCallback(cb, startTime, 'write-coil', unitId, addr);
         logger.info(`Modbus${protocol}`, `Write Coil: Unit ${unitId}, Addr ${addr}, Value ${value}`);
         const slave = slaveManager.getSlave(unitId);
         if (slave) {
@@ -254,10 +276,23 @@ export class ModbusServer {
       // Access the underlying net.Server to add stress testing and connection tracking
       const netServer = this.modbusTcpServer._server as NetServer;
       if (netServer) {
-        netServer.on('connection', (socket) => {
+        netServer.on('connection', (socket: Socket) => {
+          const clientId = `${socket.remoteAddress}:${socket.remotePort}`;
+          const client: ModbusClient = {
+            id: clientId,
+            address: socket.remoteAddress || 'unknown',
+            port: socket.remotePort || 0,
+            connectTime: Date.now()
+          };
+          
+          this.clients.set(clientId, client);
           this.stats.connectedClients++;
+          this.emit('clients-update', this.getClients());
+
           socket.on('close', () => {
+            this.clients.delete(clientId);
             this.stats.connectedClients--;
+            this.emit('clients-update', this.getClients());
           });
           
           const config = slaveManager.getConfig();

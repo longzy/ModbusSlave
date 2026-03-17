@@ -18,6 +18,21 @@ export interface ModbusStats {
   totalRequests: number;
 }
 
+export interface ModbusClient {
+  id: string;
+  address: string;
+  port: number;
+  connectTime: number;
+}
+
+export interface ModbusActivity {
+  type: string;
+  unitId: number;
+  address: number;
+  timestamp: number;
+  isError: boolean;
+}
+
 export interface ScriptLogEntry {
   slaveId: number;
   message: string;
@@ -32,6 +47,8 @@ export function useModbusSocket() {
   const [errorConfig, setErrorConfig] = useState<ErrorConfig>({ enabled: false, errorCode: 1 });
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [scriptLogs, setScriptLogs] = useState<ScriptLogEntry[]>([]);
+  const [clients, setClients] = useState<ModbusClient[]>([]);
+  const [lastActivity, setLastActivity] = useState<ModbusActivity | null>(null);
   const [stats, setStats] = useState<ModbusStats>({
     connectedClients: 0,
     reqsPerSecond: 0,
@@ -75,6 +92,14 @@ export function useModbusSocket() {
       setStats(newStats);
     });
 
+    newSocket.on('modbus-clients', (updatedClients: ModbusClient[]) => {
+      setClients(updatedClients);
+    });
+
+    newSocket.on('modbus-activity', (activity: ModbusActivity) => {
+      setLastActivity(activity);
+    });
+
     newSocket.on('templates-update', (updatedTemplates: AssetTemplate[]) => {
       setTemplates(updatedTemplates);
     });
@@ -84,5 +109,5 @@ export function useModbusSocket() {
     };
   }, []);
 
-  return { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats, clearScriptLogs };
+  return { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats, clients, lastActivity, clearScriptLogs };
 }

@@ -10,7 +10,7 @@ import { ThemeProvider, useTheme } from './hooks/useTheme';
 
 // Components
 import { Sidebar } from './components/Sidebar';
-import { CommStatsBoard } from './components/CommStatsBoard';
+import { CommIndicator } from './components/CommIndicator';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { DataStoreView } from './features/datastore/DataStoreView';
 import { SimulationView } from './features/simulation/SimulationView';
@@ -22,7 +22,19 @@ import { MasterView } from './features/master/MasterView';
 import { ApiConsoleView } from './features/api-console/ApiConsoleView';
 
 function AppContent() {
-  const { socket, slaves, templates, config, errorConfig, logs, scriptLogs, stats, clearScriptLogs } = useModbusSocket();
+  const { 
+    socket, 
+    slaves, 
+    templates, 
+    config, 
+    errorConfig, 
+    logs, 
+    scriptLogs, 
+    stats, 
+    clients,
+    lastActivity,
+    clearScriptLogs 
+  } = useModbusSocket();
   const { theme, toggleTheme } = useTheme();
   const [selectedUnitId, setSelectedUnitId] = useState(1);
   const location = useLocation();
@@ -88,7 +100,7 @@ function AppContent() {
             </div>
           </div>
           
-          <CommStatsBoard stats={stats} />
+          <CommIndicator stats={stats} clients={clients} lastActivity={lastActivity} />
         </header>
 
         <div className="max-w-6xl w-full mx-auto p-8 flex-1">
@@ -108,6 +120,7 @@ function AppContent() {
                     onUpdate={(type, address, value) => socket?.emit('update-register', { unitId: selectedUnitId, type, address, value })}
                     onBatchUpdate={(type, startAddress, endAddress, value) => socket?.emit('batch-update-registers', { unitId: selectedUnitId, type, startAddress, endAddress, value })}
                     onUpdateTags={(tags) => socket?.emit('update-tags', { unitId: selectedUnitId, tags })}
+                    onUpdateWatchlist={(watchlist) => socket?.emit('update-watchlist', { unitId: selectedUnitId, watchlist })}
                     onSnapshotAction={{
                       create: (name) => socket?.emit('create-snapshot', { unitId: selectedUnitId, name }),
                       apply: (id) => socket?.emit('apply-snapshot', { unitId: selectedUnitId, snapshotId: id }),

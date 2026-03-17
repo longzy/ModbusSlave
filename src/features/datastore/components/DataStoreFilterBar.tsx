@@ -10,6 +10,8 @@ interface DataStoreFilterBarProps {
   groups: string[];
   filterSimulated: boolean;
   setFilterSimulated: (filter: boolean) => void;
+  filterWatchlist: boolean;
+  setFilterWatchlist: (filter: boolean) => void;
   onBatchTag: () => void;
   onBatchFill: () => void;
 }
@@ -22,6 +24,8 @@ export const DataStoreFilterBar = ({
   groups,
   filterSimulated,
   setFilterSimulated,
+  filterWatchlist,
+  setFilterWatchlist,
   onBatchTag,
   onBatchFill
 }: DataStoreFilterBarProps) => {
@@ -51,14 +55,25 @@ export const DataStoreFilterBar = ({
           ))}
         </Select>
 
-        <Button
-          onClick={() => setFilterSimulated(!filterSimulated)}
-          variant={filterSimulated ? 'primary' : 'outline'}
-          className={`flex items-center gap-2 ${filterSimulated ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500 hover:bg-emerald-500/20' : ''}`}
-        >
-          <Filter size={16} />
-          仅仿真
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => setFilterSimulated(!filterSimulated)}
+            variant={filterSimulated ? 'primary' : 'outline'}
+            className={`flex items-center gap-2 ${filterSimulated ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500 hover:bg-emerald-500/20' : ''}`}
+          >
+            <Filter size={16} />
+            仅仿真
+          </Button>
+
+          <Button
+            onClick={() => setFilterWatchlist(!filterWatchlist)}
+            variant={filterWatchlist ? 'primary' : 'outline'}
+            className={`flex items-center gap-2 ${filterWatchlist ? 'bg-amber-500/10 border-amber-500/50 text-amber-500 hover:bg-amber-500/20' : ''}`}
+          >
+            <TagIcon size={16} />
+            关注列表
+          </Button>
+        </div>
       </div>
 
       <DropdownButton

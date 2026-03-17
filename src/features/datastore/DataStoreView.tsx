@@ -34,6 +34,7 @@ interface DataStoreViewProps {
   onUpdate: (type: string, address: number, value: number) => void;
   onBatchUpdate?: (type: string, startAddress: number, endAddress: number, value: number) => void;
   onUpdateTags: (tags: Tag[]) => void;
+  onUpdateWatchlist: (watchlist: { type: string, address: number }[]) => void;
   onSnapshotAction?: {
     create: (name: string) => void;
     apply: (id: string) => void;
@@ -43,11 +44,12 @@ interface DataStoreViewProps {
 
 // type TabType = 'holding' | 'input' | 'coil' | 'discrete';
 
-export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, onSnapshotAction }: DataStoreViewProps) => {
+export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, onUpdateWatchlist, onSnapshotAction }: DataStoreViewProps) => {
   const [activeTab, setActiveTab] = useState<TabType>('holding');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
   const [filterSimulated, setFilterSimulated] = useState(false);
+  const [filterWatchlist, setFilterWatchlist] = useState(false);
   const [editingCell, setEditingCell] = useState<{ type: string, address: number } | null>(null);
   const [editingTag, setEditingTag] = useState<{ type: string, address: number } | null>(null);
   const [editingGroup, setEditingGroup] = useState<{ type: string, address: number } | null>(null);
@@ -95,6 +97,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
         if (state.dataLength !== undefined) setDataLength(state.dataLength);
         if (state.dataType) setDataType(state.dataType);
         if (state.endianness) setEndianness(state.endianness);
+        if (state.filterWatchlist !== undefined) setFilterWatchlist(state.filterWatchlist);
       } catch (e) {
         console.error('Failed to load view state', e);
       }
@@ -103,9 +106,9 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
 
   // Save view state whenever it changes
   React.useEffect(() => {
-    const state = { activeTab, startAddress, dataLength, dataType, endianness };
+    const state = { activeTab, startAddress, dataLength, dataType, endianness, filterWatchlist };
     localStorage.setItem(`view_state_${slave.unitId}`, JSON.stringify(state));
-  }, [slave.unitId, activeTab, startAddress, dataLength, dataType, endianness]);
+  }, [slave.unitId, activeTab, startAddress, dataLength, dataType, endianness, filterWatchlist]);
 
   // Update history when slave data changes
   React.useEffect(() => {
@@ -150,11 +153,13 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
         const address = idx * step;
         const hasRule = slave.simulationRules.some(r => r.address === address);
         const tag = slave.tags?.find(t => t.address === address && t.type === activeTab);
+        const isWatched = slave.watchlist?.some(w => w.address === address && w.type === activeTab) || false;
         return { 
           address, 
           value: val,
           hasRule,
           tag,
+          isWatched,
           hex: typeof val === 'number' ? '0x' + (val < 0 ? (val >>> 0) : val).toString(16).toUpperCase().padStart(isRegister ? 4 : 2, '0') : '-'
         };
       });
@@ -163,23 +168,26 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
       data = raw.map((val, idx) => {
         const address = idx;
         const tag = slave.tags?.find(t => t.address === address && t.type === activeTab);
-        return { address, value: val, hasRule: false, tag };
+        const isWatched = slave.watchlist?.some(w => w.address === address && w.type === activeTab) || false;
+        return { address, value: val, hasRule: false, tag, isWatched };
       });
     }
 
     return data
       .filter(r => {
-        const inRange = r.address >= startAddress && r.address < startAddress + dataLength;
+        const inRange = filterWatchlist ? true : (r.address >= startAddress && r.address < startAddress + dataLength);
         const matchesSearch = 
           r.address.toString().includes(searchQuery) || 
+          r.address.toString().padStart(4, '0').includes(searchQuery) || 
           r.value.toString().toLowerCase().includes(searchQuery.toLowerCase()) ||
           (r.tag?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
           (r.tag?.group || '').toLowerCase().includes(searchQuery.toLowerCase());
         const matchesGroup = selectedGroup === 'all' || r.tag?.group === selectedGroup;
         const matchesSimFilter = filterSimulated ? r.hasRule : true;
-        return inRange && matchesSearch && matchesSimFilter && matchesGroup;
+        const matchesWatchlistFilter = filterWatchlist ? r.isWatched : true;
+        return inRange && matchesSearch && matchesSimFilter && matchesGroup && matchesWatchlistFilter;
       });
-  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, startAddress, dataLength, selectedGroup]);
+  }, [slave, searchQuery, activeTab, dataType, endianness, filterSimulated, filterWatchlist, startAddress, dataLength, selectedGroup]);
 
   const groups = useMemo(() => {
     const g = new Set<string>();
@@ -188,6 +196,18 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     });
     return Array.from(g).sort();
   }, [slave.tags]);
+
+  const handleToggleWatchlist = (address: number) => {
+    const currentWatchlist = [...(slave.watchlist || [])];
+    const index = currentWatchlist.findIndex(w => w.address === address && w.type === activeTab);
+    
+    if (index !== -1) {
+      currentWatchlist.splice(index, 1);
+    } else {
+      currentWatchlist.push({ type: activeTab, address });
+    }
+    onUpdateWatchlist(currentWatchlist);
+  };
 
   const handleUpdateTag = (address: number, name: string) => {
     const existingTags = [...(slave.tags || [])];
@@ -449,6 +469,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 groups={groups}
                 filterSimulated={filterSimulated}
                 setFilterSimulated={setFilterSimulated}
+                filterWatchlist={filterWatchlist}
+                setFilterWatchlist={setFilterWatchlist}
                 onBatchTag={() => setIsBatchTagModalOpen(true)}
                 onBatchFill={() => setIsBatchModalOpen(true)}
               />
@@ -473,8 +495,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 activeTab={activeTab}
                 filteredData={filteredData}
                 dataType={dataType}
-                watchedAddresses={watchedAddresses}
-                onToggleWatch={(addr) => setWatchedAddresses(prev => prev.includes(addr) ? prev.filter(a => a !== addr) : [...prev, addr])}
+                watchedAddresses={slave.watchlist?.filter(w => w.type === activeTab).map(w => w.address) || []}
+                onToggleWatch={handleToggleWatchlist}
                 editingCell={editingCell}
                 setEditingCell={setEditingCell}
                 editValue={editValue}
@@ -495,8 +517,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
               <BitGrid 
                 activeTab={activeTab}
                 filteredData={filteredData}
-                watchedAddresses={watchedAddresses}
-                onToggleWatch={(addr) => setWatchedAddresses(prev => prev.includes(addr) ? prev.filter(a => a !== addr) : [...prev, addr])}
+                watchedAddresses={slave.watchlist?.filter(w => w.type === activeTab).map(w => w.address) || []}
+                onToggleWatch={handleToggleWatchlist}
                 onUpdate={onUpdate}
                 editingTag={editingTag}
                 setEditingTag={setEditingTag}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tag as TagIcon, LineChart } from 'lucide-react';
+import { Tag as TagIcon, LineChart, Star } from 'lucide-react';
 import { Tag } from '../../../types/modbus';
 import { DataType } from '../../../utils/modbusUtils';
 
@@ -67,7 +67,7 @@ export const DataTable = ({
           {filteredData.map((reg) => (
             <tr 
               key={reg.address} 
-              className={`hover:bg-muted/30 transition-colors group cursor-pointer ${watchedAddresses.includes(reg.address) ? 'bg-emerald-500/5' : ''}`}
+              className={`hover:bg-muted/30 transition-colors group cursor-pointer ${watchedAddresses.includes(reg.address) ? 'bg-amber-500/5' : ''}`}
               onClick={() => {
                 if (activeTab === 'input' || activeTab === 'discrete') return;
                 setEditingCell({ type: activeTab, address: reg.address });
@@ -170,20 +170,33 @@ export const DataTable = ({
                 )}
               </td>
               <td className="px-4 py-3 text-right">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleWatch(reg.address);
-                  }}
-                  className={`p-1.5 rounded-lg transition-all ${
-                    watchedAddresses.includes(reg.address)
-                      ? 'bg-emerald-500 text-white'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
-                  title="加入趋势图"
-                >
-                  <LineChart size={14} />
-                </button>
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleWatch(reg.address);
+                    }}
+                    className={`p-1.5 rounded-lg transition-all ${
+                      watchedAddresses.includes(reg.address)
+                        ? 'bg-amber-500 text-white'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
+                    title="加入关注列表"
+                  >
+                    <Star size={14} fill={watchedAddresses.includes(reg.address) ? "currentColor" : "none"} />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      // This is for trend chart, but we can reuse the same logic or separate it.
+                      // For now, let's keep it as is or link it to watchlist.
+                    }}
+                    className="p-1.5 rounded-lg transition-all text-muted-foreground hover:bg-muted hover:text-foreground"
+                    title="查看趋势"
+                  >
+                    <LineChart size={14} />
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

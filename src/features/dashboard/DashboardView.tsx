@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Activity, Play, Database } from 'lucide-react';
+import { Activity, Play, Database, Star } from 'lucide-react';
 import { Card } from '../../components/ui/Layout';
 import { SlaveData, GlobalConfig } from '../../types/modbus';
 import { TrendCharts } from './TrendCharts';
@@ -35,14 +35,42 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
           {slave.simulationRunning ? '引擎运行中' : '引擎已暂停'}
         </div>
       </Card>
-      <Card title="内存使用" subtitle="数据存储分配">
-        <div className="text-4xl font-light tracking-tighter text-foreground">2.0 KB</div>
+      <Card title="关注点位" subtitle="已加入关注列表">
+        <div className="text-4xl font-light tracking-tighter text-amber-500">{(slave.watchlist || []).length}</div>
         <div className="mt-4 flex items-center gap-2 text-muted-foreground text-xs">
-          <Database size={12} />
-          1000 寄存器 + 1000 线圈
+          <Star size={12} className="text-amber-500" fill="currentColor" />
+          重点监控中
         </div>
       </Card>
     </div>
+
+    {/* Watchlist Summary */}
+    {(slave.watchlist || []).length > 0 && (
+      <Card title="关注列表 (Watchlist)" subtitle="实时数据监控">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {slave.watchlist.map(item => {
+            const tag = slave.tags?.find(t => t.address === item.address && t.type === item.type);
+            const value = item.type === 'holding' ? slave.holdingRegisters[item.address] : 
+                          item.type === 'input' ? slave.inputRegisters[item.address] :
+                          item.type === 'coil' ? (slave.coils[item.address] ? 'ON' : 'OFF') :
+                          (slave.discreteInputs[item.address] ? 'ON' : 'OFF');
+            
+            return (
+              <div key={`${item.type}-${item.address}`} className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-col gap-1">
+                <div className="flex justify-between items-start">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase">{item.type} @ {item.address}</span>
+                  <Star size={10} className="text-amber-500" fill="currentColor" />
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-sm font-bold text-foreground truncate max-w-[100px]">{tag?.name || '未命名'}</span>
+                  <span className="text-lg font-mono font-bold text-amber-600 dark:text-amber-400">{value}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    )}
 
     <Card title="快速统计" subtitle="寄存器分布情况">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
