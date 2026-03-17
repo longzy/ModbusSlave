@@ -77,8 +77,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
   const [dataLength, setDataLength] = useState<number>(100);
   
   // Trend Chart State
-  const [watchedAddresses, setWatchedAddresses] = useState<number[]>([]);
-  const [history, setHistory] = useState<Record<number, { time: string, value: number }[]>>({});
+  const [trendItems, setTrendItems] = useState<{type: string, address: number}[]>([]);
+  const [history, setHistory] = useState<Record<string, { time: string, value: number }[]>>({});
 
   // Data Type Settings
   const [dataType, setDataType] = useState<DataType>('Int16');
@@ -112,33 +112,35 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
 
   // Update history when slave data changes
   React.useEffect(() => {
-    if (watchedAddresses.length === 0) return;
-    
-    const isRegister = activeTab === 'holding' || activeTab === 'input';
-    const raw = activeTab === 'holding' ? slave.holdingRegisters : 
-                activeTab === 'input' ? slave.inputRegisters :
-                activeTab === 'coil' ? slave.coils : slave.discreteInputs;
-                
-    const parsed = isRegister ? parseRegisters(raw as number[], dataType, endianness) : raw;
-    const step = isRegister && ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
+    if (trendItems.length === 0) return;
     
     setHistory(prev => {
       const next = { ...prev };
       const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
       
-      watchedAddresses.forEach(addr => {
-        const index = Math.floor(addr / step);
+      trendItems.forEach(item => {
+        const isReg = item.type === 'holding' || item.type === 'input';
+        const raw = item.type === 'holding' ? slave.holdingRegisters : 
+                    item.type === 'input' ? slave.inputRegisters :
+                    item.type === 'coil' ? slave.coils : slave.discreteInputs;
+                    
+        const parsed = isReg ? parseRegisters(raw as number[], dataType, endianness) : raw;
+        const step = isReg && ['Int32', 'Uint32', 'Float32'].includes(dataType) ? 2 : 1;
+        
+        const index = Math.floor(item.address / step);
         const value = parsed[index];
+        const key = `${item.type}-${item.address}`;
+        
         if (typeof value === 'number') {
-          const addrHistory = next[addr] || [];
+          const addrHistory = next[key] || [];
           const newEntry = { time, value };
-          next[addr] = [...addrHistory, newEntry].slice(-20); // Keep last 20 points
+          next[key] = [...addrHistory, newEntry].slice(-20); // Keep last 20 points
         }
       });
       
       return next;
     });
-  }, [slave, watchedAddresses, activeTab, dataType, endianness]);
+  }, [slave, trendItems, dataType, endianness]);
 
   const filteredData = useMemo(() => {
     let data: any[] = [];
@@ -154,9 +156,19 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
         const hasRule = slave.simulationRules.some(r => r.address === address);
         const tag = slave.tags?.find(t => t.address === address && t.type === activeTab);
         const isWatched = slave.watchlist?.some(w => w.address === address && w.type === activeTab) || false;
+        
+        let scaledValue = val;
+        if (tag?.scaling?.enabled && typeof val === 'number') {
+          scaledValue = val * tag.scaling.multiplier + tag.scaling.offset;
+          if (tag.scaling.precision !== undefined) {
+            scaledValue = Number(scaledValue.toFixed(tag.scaling.precision));
+          }
+        }
+
         return { 
           address, 
           value: val,
+          scaledValue,
           hasRule,
           tag,
           isWatched,
@@ -207,6 +219,17 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
       currentWatchlist.push({ type: activeTab, address });
     }
     onUpdateWatchlist(currentWatchlist);
+  };
+
+  const handleToggleTrend = (address: number) => {
+    setTrendItems(prev => {
+      const exists = prev.some(t => t.type === activeTab && t.address === address);
+      if (exists) {
+        return prev.filter(t => !(t.type === activeTab && t.address === address));
+      } else {
+        return [...prev, { type: activeTab, address }];
+      }
+    });
   };
 
   const handleUpdateTag = (address: number, name: string) => {
@@ -266,6 +289,17 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
     }
     onUpdateTags(existingTags);
     setEditingGroup(null);
+  };
+
+  const handleUpdateFullTag = (updatedTag: Tag) => {
+    const existingTags = [...(slave.tags || [])];
+    const index = existingTags.findIndex(t => t.address === updatedTag.address && t.type === updatedTag.type);
+    if (index !== -1) {
+      existingTags[index] = updatedTag;
+    } else {
+      existingTags.push(updatedTag);
+    }
+    onUpdateTags(existingTags);
   };
 
   const exportToJson = () => {
@@ -447,10 +481,11 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
 
       {/* Trend Chart Section */}
       <TrendChartSection 
-        watchedAddresses={watchedAddresses}
+        watchedAddresses={trendItems.filter(t => t.type === activeTab).map(t => t.address)}
+        activeTab={activeTab}
         history={history}
         dataType={dataType}
-        onClear={() => setWatchedAddresses([])}
+        onClear={() => setTrendItems(prev => prev.filter(t => t.type !== activeTab))}
       />
 
       {/* Main Data View */}
@@ -497,6 +532,8 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 dataType={dataType}
                 watchedAddresses={slave.watchlist?.filter(w => w.type === activeTab).map(w => w.address) || []}
                 onToggleWatch={handleToggleWatchlist}
+                trendAddresses={trendItems.filter(t => t.type === activeTab).map(t => t.address)}
+                onToggleTrend={handleToggleTrend}
                 editingCell={editingCell}
                 setEditingCell={setEditingCell}
                 editValue={editValue}
@@ -512,6 +549,7 @@ export const DataStoreView = ({ slave, onUpdate, onBatchUpdate, onUpdateTags, on
                 editGroupValue={editGroupValue}
                 setEditGroupValue={setEditGroupValue}
                 handleUpdateGroup={handleUpdateGroup}
+                onUpdateFullTag={handleUpdateFullTag}
               />
             ) : (
               <BitGrid 

@@ -50,6 +50,21 @@ export interface SimulationRule {
   probability?: number; // 0-100
 }
 
+export interface ScalingConfig {
+  enabled: boolean;
+  multiplier: number;
+  offset: number;
+  unit?: string;
+  precision?: number;
+}
+
+export interface BitLabel {
+  bit: number;
+  label: string;
+  description?: string;
+  activeColor?: string;
+}
+
 export interface Tag {
   id: string;
   address: number;
@@ -57,6 +72,8 @@ export interface Tag {
   description?: string;
   type: 'holding' | 'input' | 'coil' | 'discrete';
   group?: string;
+  scaling?: ScalingConfig;
+  bitLabels?: BitLabel[];
 }
 
 export interface AssetTemplate {

@@ -20,12 +20,21 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
       <p className="text-muted-foreground">实时监控该从站实例的运行状态。</p>
     </header>
 
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
       <Card title="设备状态" subtitle="连通性检查">
         <div className="text-4xl font-light tracking-tighter text-emerald-600 dark:text-emerald-400">在线</div>
         <div className="mt-4 flex items-center gap-2 text-muted-foreground text-xs">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
           准备就绪
+        </div>
+      </Card>
+      <Card title="内存占用" subtitle="分配空间估算">
+        <div className="text-4xl font-light tracking-tighter text-blue-500">
+          {(((slave.holdingRegisters?.length || 0) + (slave.inputRegisters?.length || 0)) * 2 / 1024 + ((slave.coils?.length || 0) + (slave.discreteInputs?.length || 0)) / 8 / 1024).toFixed(1)} KB
+        </div>
+        <div className="mt-4 flex items-center gap-2 text-muted-foreground text-xs">
+          <Database size={12} className="text-blue-500" />
+          静态分配
         </div>
       </Card>
       <Card title="仿真规则" subtitle="当前激活逻辑数">
@@ -43,34 +52,6 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
         </div>
       </Card>
     </div>
-
-    {/* Watchlist Summary */}
-    {(slave.watchlist || []).length > 0 && (
-      <Card title="关注列表 (Watchlist)" subtitle="实时数据监控">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {slave.watchlist.map(item => {
-            const tag = slave.tags?.find(t => t.address === item.address && t.type === item.type);
-            const value = item.type === 'holding' ? slave.holdingRegisters[item.address] : 
-                          item.type === 'input' ? slave.inputRegisters[item.address] :
-                          item.type === 'coil' ? (slave.coils[item.address] ? 'ON' : 'OFF') :
-                          (slave.discreteInputs[item.address] ? 'ON' : 'OFF');
-            
-            return (
-              <div key={`${item.type}-${item.address}`} className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-col gap-1">
-                <div className="flex justify-between items-start">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase">{item.type} @ {item.address}</span>
-                  <Star size={10} className="text-amber-500" fill="currentColor" />
-                </div>
-                <div className="flex justify-between items-end">
-                  <span className="text-sm font-bold text-foreground truncate max-w-[100px]">{tag?.name || '未命名'}</span>
-                  <span className="text-lg font-mono font-bold text-amber-600 dark:text-amber-400">{value}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-    )}
 
     <Card title="快速统计" subtitle="寄存器分布情况">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -97,11 +78,22 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
                 <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 truncate">{tag.name}</p>
                 <p className="text-[10px] text-muted-foreground uppercase">{tag.type} @ {tag.address}</p>
               </div>
-              <div className="text-sm font-mono font-bold text-foreground/80">
-                {tag.type === 'holding' ? slave.holdingRegisters[tag.address] : 
-                 tag.type === 'input' ? slave.inputRegisters[tag.address] :
-                 tag.type === 'coil' ? (slave.coils[tag.address] ? 'ON' : 'OFF') :
-                 (slave.discreteInputs[tag.address] ? 'ON' : 'OFF')}
+              <div className="text-right">
+                <div className="text-sm font-mono font-bold text-foreground/80">
+                  {tag.type === 'holding' ? slave.holdingRegisters[tag.address] : 
+                   tag.type === 'input' ? slave.inputRegisters[tag.address] :
+                   tag.type === 'coil' ? (slave.coils[tag.address] ? 'ON' : 'OFF') :
+                   (slave.discreteInputs[tag.address] ? 'ON' : 'OFF')}
+                </div>
+                {tag.scaling?.enabled && (
+                  <div className="text-[10px] font-black text-emerald-500">
+                    {(() => {
+                      const raw = tag.type === 'holding' ? slave.holdingRegisters[tag.address] : slave.inputRegisters[tag.address];
+                      const scaled = raw * tag.scaling.multiplier + tag.scaling.offset;
+                      return `${tag.scaling.precision !== undefined ? scaled.toFixed(tag.scaling.precision) : scaled} ${tag.scaling.unit || ''}`;
+                    })()}
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -110,6 +102,54 @@ export const DashboardView = ({ slave, config }: { slave: SlaveData, config: Glo
               还有 {slave.tags.length - 6} 个点位...
             </div>
           )}
+        </div>
+      </Card>
+    )}
+
+    {/* Watchlist Summary */}
+    {(slave.watchlist || []).length > 0 && (
+      <Card title="关注列表 (Watchlist)" subtitle="实时数据监控">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {slave.watchlist.map(item => {
+            const tag = slave.tags?.find(t => t.address === item.address && t.type === item.type);
+            const rawValue = item.type === 'holding' ? slave.holdingRegisters[item.address] : 
+                          item.type === 'input' ? slave.inputRegisters[item.address] :
+                          item.type === 'coil' ? (slave.coils[item.address] ? 1 : 0) :
+                          (slave.discreteInputs[item.address] ? 1 : 0);
+            
+            let displayValue: any = rawValue;
+            if (item.type === 'coil' || item.type === 'discrete') {
+              displayValue = rawValue ? 'ON' : 'OFF';
+            } else if (tag?.scaling?.enabled && typeof rawValue === 'number') {
+              const scaled = rawValue * tag.scaling.multiplier + tag.scaling.offset;
+              displayValue = tag.scaling.precision !== undefined ? scaled.toFixed(tag.scaling.precision) : scaled.toString();
+              displayValue = `${displayValue} ${tag.scaling.unit || ''}`;
+            }
+
+            const activeBitLabels = tag?.bitLabels?.filter(bl => (rawValue & (1 << bl.bit)) !== 0) || [];
+            
+            return (
+              <div key={`${item.type}-${item.address}`} className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl flex flex-col gap-2">
+                <div className="flex justify-between items-start">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase">{item.type} @ {item.address}</span>
+                  <Star size={10} className="text-amber-500" fill="currentColor" />
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-sm font-bold text-foreground truncate max-w-[100px]">{tag?.name || '未命名'}</span>
+                  <span className="text-lg font-mono font-bold text-amber-600 dark:text-amber-400">{displayValue}</span>
+                </div>
+                {activeBitLabels.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1 pt-2 border-t border-amber-500/10">
+                    {activeBitLabels.map(bl => (
+                      <span key={bl.bit} className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[8px] font-black uppercase tracking-tighter">
+                        {bl.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </Card>
     )}
