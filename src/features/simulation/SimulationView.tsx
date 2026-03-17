@@ -259,9 +259,9 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
 
               <Button
                 variant="outline"
-                size="lg"
+                fullWidth
                 onClick={addRule}
-                className="w-full mt-4 gap-2 border-foreground text-foreground hover:bg-foreground hover:text-background"
+                className="mt-4 border-dashed border-2 hover:border-emerald-500 hover:text-emerald-500 transition-colors"
               >
                 <Plus size={18} />
                 添加规则
@@ -322,7 +322,7 @@ export const SimulationView = ({ slave, scriptLogs = [], onClearLogs, onToggle, 
             </div>
           </Card>
 
-          <div className="mt-6 bg-background rounded-xl border border-border overflow-hidden shadow-2xl">
+          <div className="mt-6 bg-background rounded-xl border border-border overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2 bg-card border-b border-border">
               <div className="flex items-center gap-2">
                 <Terminal size={14} className="text-emerald-500" />

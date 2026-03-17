@@ -4,6 +4,7 @@ import path from 'path';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'modbus_state.json');
+const CONFIG_FILE = path.join(DATA_DIR, 'system_config.json');
 
 export class SlaveManager {
   private slaves: Map<number, SlaveData> = new Map();
@@ -24,9 +25,11 @@ export class SlaveManager {
   };
 
   private saveTimeout: NodeJS.Timeout | null = null;
+  private saveConfigTimeout: NodeJS.Timeout | null = null;
 
   constructor() {
     this.ensureDataDir();
+    this.loadConfig();
     this.load();
     if (this.slaves.size === 0) {
       this.createSlave(1, "默认从站");
@@ -39,12 +42,41 @@ export class SlaveManager {
     }
   }
 
+  private loadConfig() {
+    try {
+      if (fs.existsSync(CONFIG_FILE)) {
+        const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
+        const parsed = JSON.parse(data);
+        if (parsed) this.config = parsed;
+        console.log(`[SlaveManager] 成功从 ${CONFIG_FILE} 加载系统配置`);
+      }
+    } catch (error) {
+      console.error('[SlaveManager] 加载系统配置失败:', error);
+    }
+  }
+
+  private saveConfig() {
+    if (this.saveConfigTimeout) clearTimeout(this.saveConfigTimeout);
+    this.saveConfigTimeout = setTimeout(() => {
+      try {
+        const data = JSON.stringify(this.config, null, 2);
+        fs.writeFileSync(CONFIG_FILE, data, 'utf-8');
+      } catch (error) {
+        console.error('[SlaveManager] 保存系统配置失败:', error);
+      }
+    }, 1000);
+  }
+
   private load() {
     try {
       if (fs.existsSync(DATA_FILE)) {
         const data = fs.readFileSync(DATA_FILE, 'utf-8');
         const parsed = JSON.parse(data);
-        if (parsed.global) this.config = parsed.global;
+        // 兼容旧版本：如果 modbus_state.json 中包含 global，且 system_config.json 不存在，则迁移配置
+        if (parsed.global && !fs.existsSync(CONFIG_FILE)) {
+          this.config = parsed.global;
+          this.saveConfig();
+        }
         if (parsed.templates) this.templates = parsed.templates;
         if (parsed.slaves) {
           this.slaves.clear();
@@ -67,7 +99,11 @@ export class SlaveManager {
     if (this.saveTimeout) clearTimeout(this.saveTimeout);
     this.saveTimeout = setTimeout(() => {
       try {
-        const data = JSON.stringify(this.getFullConfig(), null, 2);
+        const data = JSON.stringify({
+          slaves: this.getAllSlaves(),
+          templates: this.templates,
+          version: '1.0.0'
+        }, null, 2);
         fs.writeFileSync(DATA_FILE, data, 'utf-8');
         // console.log(`[SlaveManager] 状态已保存至 ${DATA_FILE}`);
       } catch (error) {
@@ -88,6 +124,7 @@ export class SlaveManager {
   public setFullConfig(fullConfig: FullConfig) {
     if (fullConfig.global) {
       this.config = fullConfig.global;
+      this.saveConfig();
     }
     if (fullConfig.templates) {
       this.templates = fullConfig.templates;
@@ -281,7 +318,7 @@ export class SlaveManager {
     }
     if (newConfig.protocol) this.config.protocol = newConfig.protocol;
     if (newConfig.tcpPort) this.config.tcpPort = newConfig.tcpPort;
-    this.save();
+    this.saveConfig();
   }
 
   // Legacy support for existing code
@@ -291,12 +328,12 @@ export class SlaveManager {
 
   public updateErrorConfig(config: Partial<ErrorConfig>) {
     Object.assign(this.config.error, config);
-    this.save();
+    this.saveConfig();
   }
 
   public updateStressConfig(config: any) {
     Object.assign(this.config.stress, config);
-    this.save();
+    this.saveConfig();
   }
 }
 
